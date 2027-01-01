@@ -18,3 +18,16 @@ A single open underwater world for two equal divers, not a series of short exped
 - Native internet WebRTC remains unverified. Physical device 60 FPS was confirmed only for 0.1.0, not this build.
 - The first trench reaches approximately 64 m; Mk I opens it. Mk II rating is prepared for the next deeper zone. No claim that 100 m of terrain exists yet.
 - Current build is the survival foundation, NOT a finished game. Next: deeper biome reachable only with Mk II, useful new resources, modular habitat construction with power/oxygen and safe saving; expand the living ecosystem without forced mission sequencing.
+
+## 0.3 direction correction: exploration first
+User found the building straight opposite the starter shelter illogical. Reference research: [Unknown Worlds: early visual examples](https://unknownworlds.com/en/news/subnautica-revealed) emphasizes shallow living reefs and darker deeper regions; [original design](https://unknownworlds.com/en/news/subnautica-descend-into-the-depths) emphasizes discovery through equipment; [base building](https://unknownworlds.com/en/news/subnautica-seabases-released) uses modular habitats. Original models, world map and names; no copied assets or map.
+- Survival: move the old wreck into western exploration territory, eliminate tutorial beacons, introduce genuine natural reef formations and a non-linear view from shelter. Collisions and interactables use same positions; original tutorial remains unchanged.
+- Upgrade Mk II unlocks a deeper fault and distinct resources. No need to force old mission or travel directly to it.
+- Preserve 0.2 save progression and migrate undelivered wreck items and player positions safely.
+- Starter surface refuge and shallow reef moved into 0.3; modular base construction remains the following block.
+- 0.3 world layout implemented: near-surface starter refuge (spawn depth 5 m), shallow shelf, moving edible fish and decorative kelp/coral, two pressure zones (lower fault reaches about 87 m), rare geodes. The old wreck is relocated west and farther out, no tutorial beacons in survival. Tutorial layout preserved. Existing 0.2 stock, suit and wreck progress migrate, no user reset.
+- Next: actual modular habitat construction with resource costs, power and oxygen systems, buildable storage/workbench, deployable modules. Improve physical visuals and ecological variety; do not copy Subnautica's art or names.
+- The optional wreck recorder now unlocks a deep-light blueprint. Its craft consumes one rare geode and one scrap, with duplicate-craft protection and saved lamp tier. Thus salvage is useful but not mandatory.
+
+## 0.3 verification
+21/21 unit checks passed. Browser survival and tutorial transport fixtures pass, food UI passes, layout mode switching and relocated gate, geode pickup, optional recorder delivery and lamp recipe UI pass. Visual shots inspected from refuge, reef and fault. Local fixture transport is not real internet WebRTC; actual physical POCO FPS remains unmeasured for 0.3.

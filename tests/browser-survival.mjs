@@ -27,7 +27,7 @@ try{
   await a.click('#interact');await a.waitForFunction(id=>window.__deep.state.survival.collected[id],n.id);
   await b.waitForFunction(id=>window.__deep.state.survival.collected[id],n.id);
  }
- await a.evaluate(()=>window.__deep.hostTeleport('p1',-1.1,3,7));
+ await a.evaluate(()=>window.__deep.hostTeleport('p1',-1.1,window.__deep.locations.base.y,7));
  await a.click('#inventory');await a.waitForFunction(()=>!document.getElementById('deposit').disabled);
  await a.click('#deposit');await wait(a,()=>window.__deep.state.survival.storage.scrap===3);
  await a.waitForFunction(()=>!document.getElementById('suit1').disabled);
@@ -36,7 +36,7 @@ try{
  await a.evaluate(()=>window.__deep.hostTeleport('p1',21,-16,-19));await a.waitForTimeout(600);assert.equal((await state(a)).players.p1.hp,100);
  await a.screenshot({path:'qa/survival-trench.png'});
  await a.evaluate(()=>window.__deep.hostTeleport('p2',21,-16,-19));await wait(a,()=>window.__deep.state.players.p2.hp<99);console.log('depth damage applies only to unprotected diver');
- await a.evaluate(()=>window.__deep.hostTeleport('p1',-1.1,3,7));await a.click('#pause');await a.click('#exit');
+ await a.evaluate(()=>window.__deep.hostTeleport('p1',-1.1,window.__deep.locations.base.y,7));await a.click('#pause');await a.click('#exit');
  await a.reload();await wait(a,()=>window.__deep.mode==='menu');await a.click('#host');await wait(a,()=>window.__deep.state.players.p1.suit===1);console.log('host world persists across reload');
  const c=await page('solo');await c.click('#solo');await wait(c,()=>window.__deep.mode==='play'&&window.__deep.state.practice&&window.__deep.state.survival);
  await c.setViewportSize({width:375,height:794});await c.click('#inventory');await c.screenshot({path:'qa/survival-portrait.png'});await c.click('#close-inventory');
