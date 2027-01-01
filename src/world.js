@@ -1,8 +1,8 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {STATIONS,TARGETS,WHEELS,isScrap} from './player.js?v=200';
-import {COLORS} from './carLogic.js?v=200';
+import {STATIONS,TARGETS,WHEELS,isScrap} from './player.js?v=210';
+import {COLORS} from './carLogic.js?v=210';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),lerp=T.MathUtils.lerp;
 const modelURL=f=>new URL('../assets/'+f+'.glb?v=200',import.meta.url).href;
 const names={wrench:'UŤAHOVÁK',obd:'OBD',extinguisher:'HASIČÁK',hammer:'KLADIVO',welder:'ZVÁRAČKA',pan:'ZÁCHYTNÁ VAŇA',mop:'MOP',compressor:'KOMPRESOR',wheel:'KOLESO',brake:'BRZDA',shock:'TLMIČ',belt:'REMEŇ',oil:'OLEJ',coolant:'CHLADIACA',oilpan:'OLEJ. VAŇA',fuse:'POISTKA',alternator:'ALTERNÁTOR',glass:'SKLO',light:'SVETLO',battery:'BATÉRIA','battery-flat':'VYBITÁ','battery-charged':'NABITÁ','paint-red':'ČERVENÁ','paint-blue':'MODRÁ','paint-green':'ZELENÁ','paint-yellow':'ŽLTÁ',package:'BALÍK'};
@@ -105,7 +105,7 @@ export class GarageView{
    const d=local?Math.hypot(local.x-it.x,local.z-it.z):99;model.sp.visible=it.state!=='held'&&(d<3.6||it.state==='charging');model.g.visible=true;
   }
  }
- syncPlayers(s,id,dt,time){for(const [pid,p] of Object.entries(s.players)){let v=this.playerModels.get(pid);if(!v){v=this.makePlayerModel(pid);this.playerModels.set(pid,v)}v.g.visible=p.connected;
+ syncPlayers(s,id,dt,time){for(const [pid,v] of this.playerModels)if(!s.players[pid])v.g.visible=false;for(const [pid,p] of Object.entries(s.players)){let v=this.playerModels.get(pid);if(!v){v=this.makePlayerModel(pid);this.playerModels.set(pid,v)}v.g.visible=p.connected;
    const dest=V(p.x,0,p.z);if(v.first||v.g.position.distanceTo(dest)>3){v.g.position.copy(dest);v.first=false}else v.g.position.lerp(dest,Math.min(1,dt*14));
    v.body.rotation.y=p.facing;v.body.rotation.z=lerp(v.body.rotation.z,p.stun>0?Math.PI*.48:0,Math.min(1,dt*10));v.body.position.y=p.stun>0?.16:0;
    const speed=Math.min(1,Math.hypot(p.vx||0,p.vz||0)/4),swing=Math.sin(time*11)*speed*.55;

@@ -30,24 +30,24 @@ function repair(s,id,key,q,type,seconds=2){
   if(dispatch(s,id,{type:'use',id:key})){advance(s,seconds);if(s.players[id].job)advance(s,1);if(s.power||!['exhaust','inflate'].includes(key))return}
  }throw Error('Repair failed '+key+' '+s.event+' '+JSON.stringify(context(s,id)));
 }
-function solveOrder(s){
+function solveOrder(s,second='p2'){
  let c=s.car;power(s,'p1');if(c.fire)fire(s,'p1');
  hold(s,'p1','obd');act(s,'p1','scan',TARGETS.obd,2.2);
  if(!c.hood){drop(s,'p1');act(s,'p1','hood',TARGETS.hood,.05)}
  if(c.faults.oil&&!c.oilDrained)repair(s,'p1','drain-oil',TARGETS.engine,'pan',1.3);
  for(const k of ['oilpan','belt','oil','coolant','alternator','fuse'])if(c.faults[k])repair(s,'p1',k,k==='fuse'?TARGETS.fuse:k==='alternator'?TARGETS.alternator:TARGETS.engine,k,1.8);
  if(c.faults.battery){fire(s,'p1');drop(s,'p1');act(s,'p1','battery-remove',TARGETS.battery,.8);power(s,'p1');act(s,'p1','charge',STATIONS.charger,.05);
-  for(let n=0;n<10&&!s.items.some(i=>i.type==='battery-charged'&&i.state==='ground');n++){power(s,'p2');advance(s,1)}
+  for(let n=0;n<10&&!s.items.some(i=>i.type==='battery-charged'&&i.state==='ground');n++){power(s,second);advance(s,1)}
   hold(s,'p1','battery-charged');act(s,'p1','battery-install',TARGETS.battery,1.1)}
- if(c.wheels.some(w=>w.needsWheel||w.needsPressure)){power(s,'p2');drop(s,'p2');if(!c.lift)act(s,'p2','lift',STATIONS.lift,.75);
+ if(c.wheels.some(w=>w.needsWheel||w.needsPressure)){power(s,second);drop(s,second);if(!c.lift)act(s,second,'lift',STATIONS.lift,.75);
   for(let i=0;i<4;i++){const w=c.wheels[i],q=WHEELS[i];
-   if(w.needsWheel){if(w.installed)repair(s,'p2','remove-wheel:'+i,q,'wrench',1.5);
-    if(w.needsBrake)repair(s,'p2','brake:'+i,q,'brake',1.2);
-    if(w.needsShock)repair(s,'p2','shock:'+i,q,'shock',1.2);
-    if(!w.installed)repair(s,'p2','install-wheel:'+i,q,'wheel',1.5)}
-   if(w.needsPressure){for(let a=0;a<3&&w.needsPressure;a++){power(s,'p2');hold(s,'p2','compressor');at(s,'p2',q);assert.equal(dispatch(s,'p2',{type:'use',id:'inflate:'+i}),true);
-    for(let n=0;n<80&&w.pressure<96&&s.players.p2.job;n++)advance(s,.05);
-    if(s.players.p2.job)dispatch(s,'p2',{type:'use',id:'stop-job'})}assert.ok(!w.needsPressure,'pressure')}
+   if(w.needsWheel){if(w.installed)repair(s,second,'remove-wheel:'+i,q,'wrench',1.5);
+    if(w.needsBrake)repair(s,second,'brake:'+i,q,'brake',1.2);
+    if(w.needsShock)repair(s,second,'shock:'+i,q,'shock',1.2);
+    if(!w.installed)repair(s,second,'install-wheel:'+i,q,'wheel',1.5)}
+   if(w.needsPressure){for(let a=0;a<3&&w.needsPressure;a++){power(s,second);hold(s,second,'compressor');at(s,second,q);assert.equal(dispatch(s,second,{type:'use',id:'inflate:'+i}),true);
+    for(let n=0;n<80&&w.pressure<96&&s.players[second].job;n++)advance(s,.05);
+    if(s.players[second].job)dispatch(s,second,{type:'use',id:'stop-job'})}assert.ok(!w.needsPressure,'pressure')}
   }
  }
  for(const k of ['glass','lightL','lightR'])if(c.faults[k])repair(s,'p1',k,k==='glass'?TARGETS.windshield:TARGETS[k],k==='glass'?'glass':'light',1.4);
@@ -57,7 +57,7 @@ function solveOrder(s){
  if(c.fire)fire(s,'p1');
  // Fire spread may have added repair needs while we were working.
  for(const k of ['coolant','fuse'])if(c.faults[k])repair(s,'p1',k,k==='fuse'?TARGETS.fuse:TARGETS.engine,k,1.4);
- drop(s,'p1');drop(s,'p2');if(c.hood)act(s,'p1','hood',TARGETS.hood,.05);power(s,'p2');if(c.lift)act(s,'p2','lift',STATIONS.lift,.8);
+ drop(s,'p1');drop(s,second);if(c.hood)act(s,'p1','hood',TARGETS.hood,.05);power(s,second);if(c.lift)act(s,second,'lift',STATIONS.lift,.8);
  assert.deepEqual(remainingFaults(s),[],'remaining '+s.day+' '+s.car.name);
  at(s,'p1',STATIONS.start);assert.equal(dispatch(s,'p1',{type:'use',id:'finish'}),true,'Finish '+s.event);advance(s,2.3);
 }
@@ -86,4 +86,19 @@ test('all upgrades supported with correct flags and courier price effect',()=>{
  const s=fresh();s.phase='shop';s.cash=10000;
  for(const k of Object.keys(UPGRADES)){assert.equal(dispatch(s,'p1',{type:'buy-upgrade',key:k}),true);assert.ok(s.upgrades[k]);assert.equal(dispatch(s,'p2',{type:'buy-upgrade',key:k}),false)}
  assert.equal(partPrice(s,'wheel'),Math.ceil(PARTS.wheel.price*.8));assert.equal(s.stats.upgrades,9);
+});
+
+test('solo completes every campaign order, final debt, endless and restart without p2',()=>{
+ const s=newGame(11,{solo:true});
+ assert.equal(startCampaign(s),true);
+ assert.deepEqual(Object.keys(s.players),['p1']);
+ assert.equal(s.maxClock,ORDERS[0][0].patience*2.3);
+ for(let n=0;n<24&&s.phase!=='won'&&s.phase!=='lost';n++){
+   if(s.phase==='shop'){for(const k of ['turbo','obd','charger','generator','coffee'])if(!s.upgrades[k]&&s.cash>UPGRADES[k].price+400)dispatch(s,'p1',{type:'buy-upgrade',key:k});assert.equal(dispatch(s,'p1',{type:'ready'}),true);continue}
+   assert.equal(s.phase,'active');solveOrder(s,'p1');
+ }
+ assert.equal(s.phase,'won',s.resultReason);assert.equal(s.debt,0);assert.equal(s.stats.jobs,13);assert.equal(s.day,7);
+ assert.equal(dispatch(s,'p1',{type:'endless'}),true);assert.equal(s.endless,true);
+ s.reputation=0;tick(s,.1);assert.equal(s.phase,'lost');
+ assert.equal(dispatch(s,'p1',{type:'restart'}),true);assert.equal(s.solo,true);assert.equal(s.day,1);assert.deepEqual(Object.keys(s.players),['p1']);
 });

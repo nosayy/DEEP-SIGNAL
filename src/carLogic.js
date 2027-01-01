@@ -1,6 +1,6 @@
-import {CLAMP,distance,near,STATIONS,TARGETS,WHEELS,TOOL_POSITIONS,makePlayer,spawnItem,heldItem,closestPickup,pickItem,releaseHeld,knockPlayer,tickPlayers,tickItems,isScrap,spillAt} from './player.js?v=200';
-import {PARTS,UPGRADES,blankUpgrades,buyUpgrade,payDebt,purchasePart} from './shop.js?v=200';
-export const VERSION='2.0.0';
+import {CLAMP,distance,near,STATIONS,TARGETS,WHEELS,TOOL_POSITIONS,makePlayer,spawnItem,heldItem,closestPickup,pickItem,releaseHeld,knockPlayer,tickPlayers,tickItems,isScrap,spillAt} from './player.js?v=210';
+import {PARTS,UPGRADES,blankUpgrades,buyUpgrade,payDebt,purchasePart} from './shop.js?v=210';
+export const VERSION='2.1.0';
 export const COLORS={red:'#e75e63',blue:'#398ee5',green:'#50b785',yellow:'#f1bf4c'};
 export const COLOR_NAMES={red:'Červená',blue:'Modrá',green:'Zelená',yellow:'Žltá'};
 export const FAULT_NAMES={bumper:'Preliačený nárazník',paint:'Poškodený lak',glass:'Prasknuté sklo',lightL:'Ľavé svetlo',lightR:'Pravé svetlo',coolant:'Chladiaca kvapalina',belt:'Rozvodový remeň',oilpan:'Olejová vaňa',oil:'Motorový olej',battery:'Vybitá batéria',alternator:'Alternátor',fuse:'Spálená poistka',exhaust:'Deravý výfuk'};
@@ -18,7 +18,7 @@ const visibleNames=new Set(['bumper','paint','glass','lightL','lightR']);
 const stat=()=>({jobs:0,failed:0,repairs:0,throws:0,hits:0,wheelHits:0,explosions:0,sabotage:0,spills:0,slips:0,trips:0,scrapped:0,unpacked:0,fireSpreads:0,extinguished:0,upgrades:0,revenue:0,partCosts:0,seconds:0,days:0});
 const emit=(s,msg)=>{s.event=msg;s.eventId++;s.revision++};
 const roll=s=>{s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;return s.rng/4294967296};
-const both=s=>!!(s.players.p1?.connected&&s.players.p2?.connected);
+const both=s=>!!(s.players.p1?.connected&&(s.solo===true||s.players.p2?.connected));
 export const online=both;
 const makeWheel=(v={})=>({needsWheel:!!(v.wheel||v.brake||v.shock),needsBrake:!!v.brake,needsShock:!!v.shock,needsPressure:!!(v.wheel||v.brake||v.shock||v.pressure),installed:true,pressure:(v.wheel||v.brake||v.shock||v.pressure)?68:96});
 const stockPos=i=>({x:4.7+(i%4)*1.02,z:-5.2+Math.floor(i/4)*1.05});
@@ -28,16 +28,16 @@ function deliveryPos(s){
  return spaces.find(q=>clearance(q)>.72)||spaces.sort((a,b)=>clearance(b)-clearance(a))[0];
 }
 function starterItems(s){for(const [type,x,z] of TOOL_POSITIONS)spawnItem(s,type,x,z);const types=['wheel','wheel','brake','shock','belt','oil','coolant','oilpan','fuse','alternator','glass','light','light','battery'];types.forEach((type,i)=>{const a=stockPos(i);spawnItem(s,type,a.x,a.z)})}
-export function newGame(seed=Date.now()>>>0){const s={version:VERSION,seed:seed>>>0,rng:seed>>>0,phase:'lobby',day:1,orderIndex:0,endless:false,cash:650,debt:10000,reputation:100,players:{p1:makePlayer('p1')},items:[],nextItem:1,puddles:[],nextPuddle:1,deliveries:[],upgrades:blankUpgrades(),ready:{},car:null,clock:0,maxClock:0,transition:0,power:true,outageAt:0,grade:null,resultReason:'',event:'Čaká sa na druhého mechanika',eventId:0,revision:0,stats:stat()};starterItems(s);return s}
-export function joinGame(s,id){if(!['p1','p2'].includes(id))return false;if(!s.players[id])s.players[id]=makePlayer(id);s.players[id].connected=true;emit(s,'Mechanik pripojený');return true}
+export function newGame(seed=Date.now()>>>0,{solo=false}={}){const s={version:VERSION,solo:solo===true,seed:seed>>>0,rng:seed>>>0,phase:'lobby',day:1,orderIndex:0,endless:false,cash:650,debt:10000,reputation:100,players:{p1:makePlayer('p1')},items:[],nextItem:1,puddles:[],nextPuddle:1,deliveries:[],upgrades:blankUpgrades(),ready:{},car:null,clock:0,maxClock:0,transition:0,power:true,outageAt:0,grade:null,resultReason:'',event:solo?'Sólo dielňa':'Čaká sa na druhého mechanika',eventId:0,revision:0,stats:stat()};starterItems(s);return s}
+export function joinGame(s,id){if(!['p1','p2'].includes(id)||(s.solo&&id==='p2'))return false;if(!s.players[id])s.players[id]=makePlayer(id);s.players[id].connected=true;emit(s,'Mechanik pripojený');return true}
 export function disconnectGame(s,id){const p=s.players[id];if(!p)return;p.connected=false;p.vx=p.vz=0;p.job=null;releaseHeld(s,p);s.ready[id]=false;emit(s,'Spojenie prerušené. Čakáme na partnera.')}
-function fresh(s){const con=Object.fromEntries(Object.entries(s.players).map(([id,p])=>[id,p.connected]));const n=newGame((s.seed+1)>>>0);for(const id of Object.keys(con)){n.players[id]||=(makePlayer(id));n.players[id].connected=con[id]}Object.assign(s,n)}
+function fresh(s){const con=Object.fromEntries(Object.entries(s.players).map(([id,p])=>[id,p.connected]));const n=newGame((s.seed+1)>>>0,{solo:s.solo===true});for(const id of Object.keys(con)){n.players[id]||=(makePlayer(id));n.players[id].connected=con[id]}Object.assign(s,n)}
 export function startCampaign(s){if(!both(s))return false;if(s.phase!=='lobby')fresh(s);s.day=1;s.orderIndex=0;s.endless=false;s.stats.days=1;installOrder(s,ORDERS[0][0]);return true}
 export function installOrder(s,order){
  const faults=Object.fromEntries(Object.keys(FAULT_NAMES).map(k=>[k,order.faults.includes(k)]));
  if(faults.bumper)faults.paint=true;if(faults.belt||faults.oilpan)faults.oil=true;
  s.car={name:order.name,reason:order.reason,color:order.color,payout:order.payout,boss:!!order.boss,night:!!order.night,vip:!!order.vip,scanned:false,hood:false,lift:false,liftMoving:0,faults,wheels:Array.from({length:4},(_,i)=>makeWheel(order.w[i])),bumperHits:0,paintApplied:null,oilDrained:!faults.oil,batteryOut:false,fire:order.fire||0,fireAge:0};
- s.phase='active';s.maxClock=order.patience*(s.upgrades.coffee?1.3:1);s.clock=s.maxClock;s.power=true;s.outageAt=order.night&&!s.upgrades.generator?14+Math.floor(roll(s)*12):0;
+ s.phase='active';s.maxClock=order.patience*(s.solo?2.3:1)*(s.upgrades.coffee?1.3:1);s.clock=s.maxClock;s.power=true;s.outageAt=order.night&&!s.upgrades.generator?14+Math.floor(roll(s)*12):0;
  for(const p of Object.values(s.players)){p.job=null;p.stun=0;p.vx=p.vz=0}
  emit(s,'Zákazka: '+order.reason);
 }
@@ -189,7 +189,7 @@ export function dispatch(s,id,cmd){
  if(s.phase==='shop'&&both(s)){
   if(cmd.type==='buy-upgrade'){const ok=buyUpgrade(s,cmd.key);if(ok)emit(s,'Vylepšenie: '+UPGRADES[cmd.key].name);return ok}
   if(cmd.type==='pay-debt'){const ok=payDebt(s,cmd.amount);if(ok)emit(s,'Dlh splatený čiastočne');return ok}
-  if(cmd.type==='ready'){s.ready[id]=!s.ready[id];if(s.ready.p1&&s.ready.p2)nextDay(s);return true}
+  if(cmd.type==='ready'){s.ready[id]=!s.ready[id];if(s.ready.p1&&(s.solo||s.ready.p2))nextDay(s);return true}
  }
  if(!both(s)||s.phase!=='active'||p.stun>0)return false;
  if(cmd.type==='pickup'){p.job=null;return pickItem(s,p,cmd.itemId)}
@@ -205,7 +205,7 @@ export function tick(s,dt){
  if(s.reputation<=0){lose(s,'Stratili ste všetku reputáciu.');return}
  s.stats.seconds+=dt;s.clock=Math.max(0,s.clock-dt*(s.car.fire>=2?1.35:1));
  const c=s.car;if(c.liftMoving>0)c.liftMoving=Math.max(0,c.liftMoving-dt);
- if(c.fire){c.fireAge+=dt;if(c.fireAge>=10&&c.fire<3){c.fireAge=0;c.fire++;s.stats.fireSpreads++;if(c.fire===2)c.faults.coolant=true;if(c.fire===3)c.faults.fuse=true;emit(s,'Požiar sa rozšíril!')}}
+ if(c.fire){c.fireAge+=dt;if(c.fireAge>=(s.solo?20:10)&&c.fire<3){c.fireAge=0;c.fire++;s.stats.fireSpreads++;if(c.fire===2)c.faults.coolant=true;if(c.fire===3)c.faults.fuse=true;emit(s,'Požiar sa rozšíril!')}}
  if(s.outageAt>0&&s.power&&!s.upgrades.generator){s.outageAt-=dt;if(s.outageAt<=0){s.power=false;emit(s,'VÝPADOK PRÚDU · nahodite istič!')}}
  for(const p of Object.values(s.players)){
   const j=p.job;if(!j)continue;if(!validJob(s,p,j)){p.job=null;continue}

@@ -76,5 +76,23 @@ test('delivery packages land clear of existing shelf items and one another',()=>
 test('visual upgrade migrates existing v1 host save while preserving campaign',async()=>{
  const {Session}=await import('../src/network.js');const s=setup();s.version='1.0.0';s.day=3;s.cash=2222;
  const old=globalThis.sessionStorage;globalThis.sessionStorage={getItem:()=>JSON.stringify({code:'ABC123',token:'abc123',world:s})};
- try{const saved=Session.savedHost();assert.equal(saved.world.version,'2.0.0');assert.equal(saved.world.day,3);assert.equal(saved.world.cash,2222);assert.equal(saved.world.players.p2.connected,false);assert.equal(saved.world.players.p1.connected,true)}finally{globalThis.sessionStorage=old}
+ try{const saved=Session.savedHost();assert.equal(saved.world.version,'2.1.0');assert.equal(saved.world.day,3);assert.equal(saved.world.cash,2222);assert.equal(saved.world.players.p2.connected,false);assert.equal(saved.world.players.p1.connected,true)}finally{globalThis.sessionStorage=old}
+});
+test('solo authority starts without Peer, saves separately, and resumes with one player',async()=>{
+ const {SoloSession,Session}=await import('../src/network.js');
+ const store=new Map([['dvoj-servis-host-v100','untouched']]);
+ const old=globalThis.localStorage;globalThis.localStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+ try{
+  let q=new SoloSession();assert.equal(q.role,'solo');assert.equal(q.world.phase,'active');assert.equal(q.world.solo,true);
+  assert.equal(joinGame(q.world,'p2'),false);assert.equal(q.world.players.p2,undefined);
+  const c=q.world.clock,x=q.world.players.p1.x;q.tick(.1,{x:1,z:0});assert.ok(q.world.clock<c);assert.ok(q.world.players.p1.x>x);
+  q.world.cash=765;q.close();const saved=SoloSession.saved();assert.equal(saved.cash,765);assert.equal(saved.clock,q.world.clock);
+  q=new SoloSession({world:saved});q.world.phase='shop';assert.equal(q.perform({type:'ready'}),true);assert.equal(q.world.day,2);
+  q.close({forget:true});assert.equal(SoloSession.saved(),null);assert.equal(store.get('dvoj-servis-host-v100'),'untouched');
+ }finally{if(old===undefined)delete globalThis.localStorage;else globalThis.localStorage=old}
+});
+test('2.0 co-op saves migrate into 2.1 without solo or changes to cooperative timing',async()=>{
+ const {Session}=await import('../src/network.js');const s=setup();s.version='2.0.0';delete s.solo;const old=globalThis.sessionStorage;
+ globalThis.sessionStorage={getItem:()=>JSON.stringify({code:'ABC123',token:'abc123',world:s})};
+ try{const saved=Session.savedHost();assert.equal(saved.world.version,'2.1.0');assert.ok(!saved.world.solo);assert.equal(saved.world.maxClock,ORDERS[0][0].patience);assert.equal(saved.world.players.p2.connected,false)}finally{globalThis.sessionStorage=old}
 });
