@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {loc,collisionBoxes} from './simulation.js';
-import {RESOURCE_NODES,FISH_COUNT,fishPosition,fishAvailable,floorAltitude,depthAt} from './survival.js';
+import {loc,collisionBoxes} from './simulation.js?v=020a';
+import {RESOURCE_NODES,FISH_COUNT,fishPosition,fishAvailable,floorAltitude,depthAt} from './survival.js?v=020a';
 const V=(x,y,z)=>new T.Vector3(x,y,z), C=(hex)=>new T.Color(hex);
 let seed=420;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
 function texture(base,color,scale=3){let c=document.createElement('canvas');c.width=c.height=256;let g=c.getContext('2d');g.fillStyle=base;g.fillRect(0,0,256,256);for(let i=0;i<6800;i++){g.globalAlpha=.05+rand()*.21;g.fillStyle=rand()<.52?color:'#131e21';g.fillRect(rand()*256,rand()*256,1+rand()*scale,1+rand()*scale)}g.globalAlpha=1;let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t}

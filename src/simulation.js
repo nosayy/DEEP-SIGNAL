@@ -1,4 +1,4 @@
-import {blankPack,makeSurvival,floorAltitude,depthAt,maxOxygen,suitRating,survivalContext,survivalAction} from './survival.js';
+import {blankPack,makeSurvival,floorAltitude,depthAt,maxOxygen,suitRating,survivalContext,survivalAction} from './survival.js?v=020a';
 export const VERSION='0.2.0', TAU=Math.PI*2;
 const V=(x,y,z)=>({x,y,z}),clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const loc=Object.freeze({base:V(0,3,7),rack:V(0,3,4),valve0:V(-3.1,3,-30.5),valve1:V(3.1,3,-30.5),recorder:V(0,2.4,-45),door:V(0,3,-32)});

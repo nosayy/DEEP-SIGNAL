@@ -1,10 +1,10 @@
-import {VERSION,createWorld,join,step,movePlayer,action,context,objective,online,loc,dist,reset,baseSafe} from './simulation.js';
-import {DiveWorld} from './world.js';
-import {Session,validCode} from './network.js';
-import {Controls} from './controls.js';
-import {UnderwaterAudio} from './audio.js';
-import {MATERIALS,MATERIAL_NAMES,SUITS,RECIPE_COSTS,packCount,canCraft,suitRating,maxOxygen,depthAt} from './survival.js';
-import {loadWorld,saveWorld} from './save.js';
+import {VERSION,createWorld,join,step,movePlayer,action,context,objective,online,loc,dist,reset,baseSafe} from './simulation.js?v=020a';
+import {DiveWorld} from './world.js?v=020a';
+import {Session,validCode} from './network.js?v=020a';
+import {Controls} from './controls.js?v=020a';
+import {UnderwaterAudio} from './audio.js?v=020a';
+import {MATERIALS,MATERIAL_NAMES,SUITS,RECIPE_COSTS,packCount,canCraft,suitRating,maxOxygen,depthAt} from './survival.js?v=020a';
+import {loadWorld,saveWorld} from './save.js?v=020a';
 const $=id=>document.getElementById(id);const show=(id,v)=>$(id).classList.toggle('hidden',!v);
 let s=createWorld({practice:true}),id='p1',mode='menu',session=null,paused=false,view=null,ctxAction=null,time=0,frameCount=0,statStart=performance.now(),last=performance.now(),eventSeen=-1,eventAt=0,displayPos=null;
 let inventoryOpen=false,lastSave=0,inventoryKey='';

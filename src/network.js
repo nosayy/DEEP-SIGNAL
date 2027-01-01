@@ -1,4 +1,4 @@
-import {VERSION,join,disconnect,action,movePlayer,step,reset,online} from './simulation.js';
+import {VERSION,join,disconnect,action,movePlayer,step,reset,online} from './simulation.js?v=020a';
 const PREFIX='deep-signal-';
 export const validCode=s=>/^[A-Z2-9]{6}$/.test(s);
 export function roomCode(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',b=new Uint8Array(6);crypto.getRandomValues(b);return Array.from(b,n=>a[n%a.length]).join('')}

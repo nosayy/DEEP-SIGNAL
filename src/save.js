@@ -1,5 +1,5 @@
-import {createWorld,join,VERSION,blocked,loc} from './simulation.js';
-import {MATERIALS,RESOURCE_NODES,FISH_COUNT,SUITS,maxOxygen} from './survival.js';
+import {createWorld,join,VERSION,blocked,loc} from './simulation.js?v=020a';
+import {MATERIALS,RESOURCE_NODES,FISH_COUNT,SUITS,maxOxygen} from './survival.js?v=020a';
 const isNum=(v,lo,hi)=>Number.isFinite(v)&&v>=lo&&v<=hi;
 export const encodeSave=s=>JSON.stringify({schema:1,world:s});
 export function decodeSave(raw,practice){
