@@ -1,6 +1,7 @@
 import * as T from 'three';
-import {loc,collisionBoxes,BASE_SHIFT,WRECK_SHIFT,REEF_ROCKS} from './simulation.js?v=030';
-import {RESOURCE_NODES,FISH_COUNT,fishPosition,fishAvailable,floorAltitude,depthAt} from './survival.js?v=030';
+import {loc,collisionBoxes,BASE_SHIFT,WRECK_SHIFT,REEF_ROCKS} from './simulation.js?v=040';
+import {MODULE_TYPES,modules,powerMap,habitatAt} from './building.js?v=040';
+import {RESOURCE_NODES,FISH_COUNT,fishPosition,fishAvailable,floorAltitude,depthAt} from './survival.js?v=040';
 const V=(x,y,z)=>new T.Vector3(x,y,z), C=(hex)=>new T.Color(hex);
 let seed=420;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
 function texture(base,color,scale=3){let c=document.createElement('canvas');c.width=c.height=256;let g=c.getContext('2d');g.fillStyle=base;g.fillRect(0,0,256,256);for(let i=0;i<6800;i++){g.globalAlpha=.05+rand()*.21;g.fillStyle=rand()<.52?color:'#131e21';g.fillRect(rand()*256,rand()*256,1+rand()*scale,1+rand()*scale)}g.globalAlpha=1;let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t}
@@ -18,7 +19,7 @@ const quality={low:{ratio:1,fog:.065,particles:160,kelp:70},balanced:{ratio:1.35
 export class DiveWorld{
  constructor(canvas,profile='balanced'){seed=777;this.canvas=canvas;this.scene=new T.Scene();this.camera=new T.PerspectiveCamera(68,1,.08,135);this.camera.rotation.order='YXZ';this.renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false});this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.12;this.renderer.outputColorSpace=T.SRGBColorSpace;this.scene.background=C('#123c52');this.scene.fog=new T.FogExp2('#123c52',.047);this.scene.add(this.camera);
   this.hemi=new T.HemisphereLight('#a3e4ee','#103e43',1.45);this.scene.add(this.hemi);this.sun=new T.DirectionalLight('#b8e4ed',2.4);this.sun.position.set(-15,30,10);this.scene.add(this.sun);this.shallowColor=C('#24687a');this.legacyColor=C('#123c52');this.deepColor=C('#010812');
-  this.root=group(this.scene);this.build();this.configureLayout(true);this.light=new T.SpotLight('#d9f9ff',16,23,Math.PI/6,.56,1.3);this.light.position.set(.13,-.10,.03);this.light.target.position.set(.12,-.07,-8);this.camera.add(this.light,this.light.target);
+  this.root=group(this.scene);this.build();this.initBuilding();this.configureLayout(true);this.light=new T.SpotLight('#d9f9ff',16,23,Math.PI/6,.56,1.3);this.light.position.set(.13,-.10,.03);this.light.target.position.set(.12,-.07,-8);this.camera.add(this.light,this.light.target);
   this.firstPerson();this.setQuality(profile);this.resize();window.addEventListener('resize',()=>this.resize());
  }
  setQuality(p){this.profile=quality[p]?p:'balanced';let q=quality[this.profile];this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,q.ratio));this.scene.fog.density=q.fog;this.dust.geometry.setDrawRange(0,q.particles);this.kelp.count=q.kelp;this.resize()}
@@ -101,13 +102,82 @@ export class DiveWorld{
   for(let i=0;i<30;i++){const side=i%2?1:-1,x=side*(4.4+rand()*2.9),z=2-rand()*12,scale=1.6+rand()*.95;dummy.position.set(x,floorAltitude(x,z)+.3,z);dummy.scale.set(scale*.65,scale,scale*.65);dummy.rotation.set(0,rand()*6.28,0);dummy.updateMatrix();tallKelp.setMatrixAt(i,dummy.matrix);tallKelp.setColorAt(i,C(i%2?'#a1c989':'#448e6c'))}this.reefRoot.add(tallKelp);
 
   this.nodes=RESOURCE_NODES.map(n=>{const g=group(r,n.x,n.y,n.z);
-    const metallic=mat('#a3b4ba',.75,.65), crystal=glow('#85ebdc',.35), alloy=glow('#d6a86a',.28),geode=glow('#b283ed',1.1);
+    const metallic=mat('#a3b4ba',.75,.65), crystal=glow('#85ebdc',.35), alloy=glow('#d6a86a',.28),geode=glow('#b283ed',1.1),ore=mat('#d6a86a',.32,.68);
     if(n.material==='scrap'){for(let i=0;i<3;i++){let b=box(g,.43,.09,.19,metallic,(i-1)*.19,0,0);b.rotation.set(.22,i*.6,.22*i)}let ring=torus(g,.15,.035,rust,0,.10,0);ring.rotation.x=Math.PI/2;}
+    else if(n.material==='ore'){for(let i=0;i<3;i++){let a=mesh(g,new T.IcosahedronGeometry(.28+i*.025,1),ore,(i-1)*.22,0,0);a.scale.set(1,.7+i*.15,.8);a.rotation.set(i,.7*i,.4*i)}}
     else for(let i=0;i<3;i++){const a=mesh(g,new T.OctahedronGeometry(.23+i*.035,0),n.material==='quartz'?crystal:n.material==='geode'?geode:alloy,(i-1)*.19,.06,0);a.scale.set(.65,1.9,.65);a.rotation.z=(i-1)*.29;}
     g.visible=false;return {id:n.id,g};});
   this.foodFish=Array.from({length:FISH_COUNT},(_,i)=>{const g=group(r),skin=mat(i%2?'#c89558':'#5cb9bc',.25,.48),fin=mat('#37767e',.12,.5);sphere(g,.21,skin).scale.set(.7,.75,1.8);const tail=mesh(g,new T.ConeGeometry(.14,.31,3),fin,0,0,.4);tail.rotation.x=Math.PI/2;for(let x of [-.11,.11])sphere(g,.036,dark,x,.045,-.26);g.visible=false;return g;});
   const surface=mesh(r,new T.PlaneGeometry(68,108),new T.MeshStandardMaterial({color:'#78d6e5',metalness:.1,roughness:.5,transparent:true,opacity:.36,side:T.DoubleSide}),0,41,-23);surface.rotation.x=Math.PI/2;
 
+ }
+ initBuilding(){
+  this.moduleRoot=group(this.root);this.moduleModels=new Map();
+  this.buildMats={shell:new T.MeshStandardMaterial({color:'#adc3ba',metalness:.38,roughness:.63,map:texture('#aebbb7','#cdd6cb',2),side:T.DoubleSide}),dark:this.mats.dark,steel:this.mats.steel,trim:mat('#d7a353',.43,.57),glass:new T.MeshStandardMaterial({color:'#5ccae7',transparent:true,opacity:.38,metalness:.22,roughness:.21,side:T.DoubleSide,depthWrite:false}),active:glow('#6eeed2',2.2),inactive:glow('#ef826d',.65)};
+  this.previewMat=new T.MeshBasicMaterial({color:'#8bf8c7',transparent:true,opacity:.14,depthWrite:false});
+  this.previewEdge=new T.LineBasicMaterial({color:'#abffe3',transparent:true,opacity:.85,depthWrite:false});
+  this.previewRoot=group(this.root);this.previewRoot.visible=false;
+  this.localHabitatLight=new T.PointLight('#d1ffeb',0,7,1.4);this.scene.add(this.localHabitatLight);
+ }
+ createModule(m){
+  const g=group(this.moduleRoot,m.x,m.y,m.z),t=MODULE_TYPES[m.type],b=this.buildMats;
+  let indicator=null,rotor=null;
+  if(m.type==='habitat'){
+   const r=t.radius,h=t.height;
+   // Segmented curved shell with actual transparent panoramic sections.
+   for(let i=0;i<8;i++){const arc=Math.PI/4,start=i*arc,win=i===2||i===6;
+    if(win){mesh(g,new T.CylinderGeometry(r,r,1.7,8,1,true,start,arc),b.glass,0,1.55,0);
+     for(const [height,y] of [[.7,.35],[.9,h-.45]])mesh(g,new T.CylinderGeometry(r,r,height,8,1,true,start,arc),b.shell,0,y,0);
+    }else mesh(g,new T.CylinderGeometry(r,r,h,8,1,true,start,arc),b.shell,0,h/2,0);
+   }
+   cyl(g,r,.18,b.steel,0,.10,0,r,32);cyl(g,r,.20,b.shell,0,h-.10,0,r,32);
+   for(const y of [.23,h-.23]){let ring=torus(g,r-.03,.10,b.trim,0,y,0);ring.rotation.x=Math.PI/2}
+   for(let i=0;i<8;i++){const a=i*Math.PI/4;let c=cyl(g,.055,h-.4,b.steel,Math.cos(a)*(r-.025),h/2,Math.sin(a)*(r-.025));}
+   // Pressure hatch, external ring and interior control console.
+   const hatch=cyl(g,.75,.16,b.dark,0,1.57,r);hatch.rotation.x=Math.PI/2;
+   torus(g,.78,.085,b.trim,0,1.57,r+.11);torus(g,.70,.04,b.steel,0,1.57,r-.12);
+   box(g,.75,.11,.08,b.trim,0,.24,r-.15);indicator=box(g,.38,.15,.13,b.inactive,0,2.52,r+.05);
+   const inner=group(g,0,1.3,-r+.16);box(inner,1.18,.54,.27,b.dark);box(inner,.9,.20,.04,b.active,0,.12,.17);
+   for(let i=0;i<3;i++)box(inner,.11,.09,.04,b.trim,-.26+i*.26,-.12,.18);
+   for(let i=0;i<4;i++){let a=i*Math.PI/2,leg=group(g,Math.cos(a)*(r-.35),0,Math.sin(a)*(r-.35));cyl(leg,.18,.17,b.steel,0,.08,0)}
+   let rail=torus(g,r-.13,.035,b.steel,0,2.95,0);rail.rotation.x=Math.PI/2;
+   let floorRing=torus(g,r-.22,.035,b.trim,0,.21,0);floorRing.rotation.x=Math.PI/2;
+   for(let j=0;j<5;j++){const z=-1.05+j*.42;box(g,2.0,.026,.045,b.steel,0,.21,z)}
+   for(let side of [-1,1]){box(g,.65,.065,.12,b.active,side*.95,3.10,0);}
+
+  }else if(m.type==='turbine'){
+   cyl(g,1.02,.15,b.steel,0,.1,0,1.02,24);cyl(g,.17,2.7,b.trim,0,1.48,0,.22,14);
+   const outer=torus(g,.92,.11,b.steel,0,2.02,0);rotor=group(g,0,2.02,0);cyl(rotor,.16,.30,b.dark).rotation.x=Math.PI/2;
+   for(let i=0;i<3;i++){let a=group(rotor);a.rotation.z=i*Math.PI*2/3;let blade=box(a,.23,.7,.12,b.trim,.10,.46,0);blade.rotation.z=.20;}
+   indicator=box(g,.22,.12,.12,b.active,0,.48,.22);
+  }else{
+   cyl(g,.84,1.05,b.dark,0,.58,0,.9,24);cyl(g,.92,.14,b.trim,0,1.13,0,.92,24);cyl(g,.92,.10,b.steel,0,.05,0,.92,24);
+   for(let side of [-1,1])box(g,.12,.3,.25,b.steel,side*.84,.93,0);
+   indicator=box(g,.38,.17,.10,b.active,0,.75,.88);
+  }
+  return {g,indicator,rotor};
+ }
+ syncModules(s,p,time){
+  const list=modules(s),ids=new Set(list.map(m=>m.id)),powered=powerMap(s);
+  for(const [id,model] of this.moduleModels)if(!ids.has(id)){this.moduleRoot.remove(model.g);model.g.traverse(o=>{if(o.geometry)o.geometry.dispose()});this.moduleModels.delete(id)}
+  for(const m of list){let model=this.moduleModels.get(m.id);if(!model){model=this.createModule(m);this.moduleModels.set(m.id,model)}
+   if(model.indicator)model.indicator.material=m.type==='habitat'&&!powered.has(m.id)?this.buildMats.inactive:this.buildMats.active;
+   if(model.rotor)model.rotor.rotation.z=time*1.6;
+  }
+  this.moduleRoot.visible=!!s.survival;
+  const h=habitatAt(s,p);this.poweredInterior=!!h&&powered.has(h.id);this.localHabitatLight.intensity=this.poweredInterior?7:0;
+  if(h)this.localHabitatLight.position.set(h.x,h.y+2.9,h.z);
+ }
+ setBuildPreview(m,ok){
+  if(!m){this.previewRoot.visible=false;return}
+  if(this.previewType!==m.type){
+   for(const ch of [...this.previewRoot.children]){this.previewRoot.remove(ch);ch.geometry?.dispose()}
+   const t=MODULE_TYPES[m.type];const geo=new T.CylinderGeometry(t.radius,t.radius,t.height,24,1);
+   const shape=mesh(this.previewRoot,geo,this.previewMat,0,t.height/2,0);
+   const outline=new T.LineSegments(new T.EdgesGeometry(geo,25),this.previewEdge);outline.position.y=t.height/2;this.previewRoot.add(outline);const ground=mesh(this.previewRoot,new T.TorusGeometry(t.radius,.035,6,40),this.previewMat,0,.05,0);ground.rotation.x=Math.PI/2;this.previewType=m.type;
+  }
+  this.previewMat.color.set(ok?'#6cfaac':'#f46b65');this.previewEdge.color.set(ok?'#b8ffe0':'#ffb0ac');
+  this.previewRoot.position.set(m.x,m.y+.04,m.z);this.previewRoot.visible=true;
  }
  diver(r){let g=group(r);const s=this.mats;const suit=mat('#344e58',.12,.8),joint=mat('#182e3a',.12,.85),glass=mat('#1e768f',.65,.24),reflect=glow('#d6e5e5',.25);let body=group(g,0,0,0);let chest=sphere(body,.29,suit,0,0,0);chest.scale.set(1.10,1.43,.68);box(body,.43,.56,.11,s.yellow,0,.02,-.16);sphere(body,.23,joint,0,.49,0);let visor=sphere(body,.203,glass,0,.51,-.115);visor.scale.set(1,.8,.69);torus(body,.17,.035,s.steel,0,.51,-.18);for(let x of [-.13,.13]){cyl(body,.11,.73,s.yellow,x,.03,.24,.11,16);cyl(body,.123,.08,s.dark,x,.30,.24);cyl(body,.123,.08,s.dark,x,-.28,.24)}
  const legs=[];for(let side of [-1,1]){let leg=group(body,side*.13,-.31,0);pipe(leg,V(0,0,0),V(side*.02,-.37,.06),.105,suit);let calf=group(leg,side*.02,-.37,.06);pipe(calf,V(0,0,0),V(0,-.35,.03),.088,joint);box(calf,.18,.08,.37,s.yellow,0,-.38,-.13);legs.push(leg)}
@@ -116,7 +186,7 @@ export class DiveWorld{
  firstPerson(){let c=this.camera,s=this.mats;let h=group(c,.35,-.35,-.69);let sleeve=mat('#2a4858',.13,.8);pipe(h,V(.12,-.25,.25),V(.03,-.05,-.03),.105,sleeve);let torch=cyl(h,.085,.38,s.dark,0,.035,-.08);torch.rotation.x=Math.PI/2;torus(h,.083,.012,s.steel,0,.035,-.27);let lens=cyl(h,.068,.025,glow('#bcf7ff',1.4),0,.035,-.27);lens.rotation.x=Math.PI/2;this.fp=h;}
  configureLayout(survival){if(this.layoutSurvival===survival)return;this.layoutSurvival=survival;this.wreckRoot.position.set(survival?WRECK_SHIFT.x:0,survival?WRECK_SHIFT.y:0,survival?WRECK_SHIFT.z:0);this.baseRoot.position.y=survival?BASE_SHIFT:0;this.podExtras.visible=survival;for(const wall of this.baseWalls)wall.material=survival?this.podHull:this.baseHull;this.trainingRoute.visible=!survival;this.reefRoot.visible=survival;this.terrainSurvival.visible=survival;this.terrainTutorial.visible=!survival;
   const matrix=new T.Matrix4();for(const t of this.terrainInstances){for(let i=0;i<t.positions.length;i++){const [x,z,y]=t.positions[i];t.mesh.getMatrixAt(i,matrix);matrix.elements[13]=floorAltitude(x,z,survival)+y;t.mesh.setMatrixAt(i,matrix)}t.mesh.instanceMatrix.needsUpdate=true;t.mesh.computeBoundingSphere()}this.scene.background.copy(survival?this.shallowColor:this.legacyColor);this.scene.fog.color.copy(this.scene.background);}
- update(s,id,control,time,dt){let p=s.players[id];if(!p)return;this.configureLayout(!!s.survival);this.camera.position.set(p.x,p.y+.13,p.z);this.camera.rotation.y=control.yaw;this.camera.rotation.x=control.pitch;const dark=s.survival?T.MathUtils.clamp((depthAt(p.y)-38)/34,0,1):0;this.scene.background.copy(s.survival?this.shallowColor:this.legacyColor).lerp(this.deepColor,dark);this.scene.fog.color.copy(this.scene.background);this.scene.fog.density=quality[this.profile].fog-(s.survival?.005:0)+dark*.04;const shallow=s.survival?T.MathUtils.clamp((26-depthAt(p.y))/22,0,1):0;this.hemi.intensity=(1.45+shallow*.5)*(1-dark*.84);this.sun.intensity=(2.4+shallow*1.1)*(1-dark*.96);for(const n of this.nodes)n.g.visible=!!s.survival&&!s.survival.collected[n.id];for(let i=0;i<this.foodFish.length;i++){const f=this.foodFish[i];f.visible=!!s.survival&&fishAvailable(s,i);if(f.visible){const a=fishPosition(i,s.time),b=fishPosition(i,s.time+.1);f.position.set(a.x,a.y,a.z);f.rotation.y=Math.atan2(-(b.x-a.x),-(b.z-a.z));}}this.light.intensity=p.light?(p.lampTier?33:16):0;this.light.distance=p.lampTier?38:23;this.fp.rotation.z=.04*Math.sin(time*1.7);this.fp.position.y=-.35+.018*Math.sin(time*2.2);
+ update(s,id,control,time,dt){let p=s.players[id];if(!p)return;this.configureLayout(!!s.survival);this.syncModules(s,p,time);this.camera.position.set(p.x,p.y+.13,p.z);this.camera.rotation.y=control.yaw;this.camera.rotation.x=control.pitch;const dark=s.survival?T.MathUtils.clamp((depthAt(p.y)-38)/34,0,1):0;this.scene.background.copy(s.survival?this.shallowColor:this.legacyColor).lerp(this.deepColor,dark);this.scene.fog.color.copy(this.scene.background);this.scene.fog.density=quality[this.profile].fog-(s.survival?.005:0)+dark*.04;const shallow=s.survival?T.MathUtils.clamp((26-depthAt(p.y))/22,0,1):0;this.hemi.intensity=(1.45+shallow*.5)*(1-dark*.84);this.sun.intensity=(2.4+shallow*1.1)*(1-dark*.96);for(const n of this.nodes)n.g.visible=!!s.survival&&!s.survival.collected[n.id]&&n.g.position.distanceTo(this.camera.position)<(dark>.7?23:43);for(let i=0;i<this.foodFish.length;i++){const f=this.foodFish[i];f.visible=!!s.survival&&fishAvailable(s,i);if(f.visible){const a=fishPosition(i,s.time),b=fishPosition(i,s.time+.1);f.position.set(a.x,a.y,a.z);f.rotation.y=Math.atan2(-(b.x-a.x),-(b.z-a.z));}}this.light.intensity=p.light?(this.poweredInterior?3:p.lampTier?33:16):0;this.light.distance=p.lampTier?38:23;this.fp.rotation.z=.04*Math.sin(time*1.7);this.fp.position.y=-.35+.018*Math.sin(time*2.2);
  this.gate.position.y=T.MathUtils.lerp(this.gate.position.y,s.doorOpen?5.0:0,Math.min(1,dt*3));for(let i=0;i<2;i++){let v=this.valves[i];v.wheel.rotation.z=T.MathUtils.lerp(v.wheel.rotation.z,s.doorOpen||s.valves[i]?Math.PI:0,Math.min(1,dt*4));v.indicator.material=s.doorOpen||s.valves[i]?this.green:this.red}
  this.recorder.visible=!s.recorder.delivered;this.recorder.position.lerp(V(s.recorder.x,s.recorder.y,s.recorder.z),Math.min(1,dt*14));let other=s.players[id==='p1'?'p2':'p1'];let a=this.partner;a.g.visible=!!(other&&other.connected);if(a.g.visible){a.g.position.lerp(V(other.x,other.y-.14,other.z),Math.min(1,dt*12));a.g.rotation.y=other.yaw;a.body.rotation.x=Math.PI*.22+other.pitch*.28;for(let i=0;i<2;i++){a.legs[i].rotation.x=Math.sin(time*5+i*Math.PI)*.34;a.arms[i].rotation.x=.12*Math.sin(time*3+i*Math.PI)}a.lamp.intensity=other.light?2.1:0;if(other.down)a.body.rotation.z=Math.PI*.45;else a.body.rotation.z=0}
  if(this.caustics)this.caustics.value=time;if(this.kelpTime)this.kelpTime.value=time;this.dust.position.y=Math.sin(time*.19)*.26;let d=new T.Object3D();for(let i=0;i<this.fishSeeds.length;i++){let a=this.fishSeeds[i];let x=7+Math.sin(time*.26+a[3])*(6+a[0]),z=-16+a[2]+Math.cos(time*.26+a[3])*7;d.position.set(x,floorAltitude(x,z,!!s.survival)+5+a[1]+Math.sin(time*.6+a[3])*.20,z);d.rotation.set(0,-time*.26-a[3],Math.PI/2);d.updateMatrix();this.fish.setMatrixAt(i,d.matrix)}this.fish.instanceMatrix.needsUpdate=true;

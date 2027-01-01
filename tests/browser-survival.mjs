@@ -23,7 +23,7 @@ try{
  console.log('survival host and guest connected (fixture)');
  for(const i of [0,2,4,1,3]){
   const n=points[i];await a.evaluate(n=>window.__deep.hostTeleport('p1',n.x,n.y,n.z),n);
-  await wait(a,()=>!document.getElementById('interact').disabled&&document.getElementById('interact').textContent.includes('ZOBRAŤ'));
+  await a.waitForFunction(id=>!document.getElementById('interact').disabled&&window.__deep.actionId==='gather:'+id,n.id);
   await a.click('#interact');await a.waitForFunction(id=>window.__deep.state.survival.collected[id],n.id);
   await b.waitForFunction(id=>window.__deep.state.survival.collected[id],n.id);
  }

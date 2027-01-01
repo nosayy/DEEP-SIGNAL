@@ -1,10 +1,10 @@
-import {VERSION,join,disconnect,action,movePlayer,step,reset,online} from './simulation.js?v=030';
+import {VERSION,join,disconnect,action,movePlayer,step,reset,online} from './simulation.js?v=040';
 const PREFIX='deep-signal-';
 export const validCode=s=>/^[A-Z2-9]{6}$/.test(s);
 export function roomCode(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',b=new Uint8Array(6);crypto.getRandomValues(b);return Array.from(b,n=>a[n%a.length]).join('')}
 export function sanitizeInput(v){const c=(x,lo,hi,d=0)=>Number.isFinite(x)?Math.max(lo,Math.min(hi,x)):d;return {forward:c(v?.forward,-1,1),strafe:c(v?.strafe,-1,1),vertical:c(v?.vertical,-1,1),yaw:c(v?.yaw,-100,100),pitch:c(v?.pitch,-1.22,1.22),sprint:v?.sprint===true}}
 const allowed=new Set(['valve0','valve1','recorder','share','revive','light']);
-const allowedAction=v=>typeof v==='string'&&(allowed.has(v)||v==='deposit'||v==='eat'||v==='take:fish'||/^catch:f(?:[0-9]|1[01])$/.test(v)||/^gather:r(?:[0-9]|1[0-9])$/.test(v)||v==='craft:lamp'||/^craft:suit[12]$/.test(v));
+const allowedAction=v=>typeof v==='string'&&(allowed.has(v)||v==='deposit'||v==='eat'||/^take:(scrap|quartz|alloy|geode|ore|fish)$/.test(v)||/^catch:f(?:[0-9]|1[01])$/.test(v)||/^gather:r\d{1,2}$/.test(v)||/^(build|remove|enter|exit):(habitat|turbine|locker):-?\d{1,2}:-?\d{1,2}$/.test(v)||v==='craft:lamp'||/^craft:suit[12]$/.test(v));
 const randomToken=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
 function options(){let local=location.hostname==='localhost'||location.hostname==='127.0.0.1';if(local&&new URLSearchParams(location.search).has('local'))return {host:'127.0.0.1',port:9000,path:'/peerjs',secure:false,debug:0,config:{iceServers:[{urls:'turn:127.0.0.1:3478',username:'deep-local-test',credential:'deep-local-test'}],iceTransportPolicy:'relay'}};return {debug:0}}
 export class Session{

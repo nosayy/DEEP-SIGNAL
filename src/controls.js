@@ -1,4 +1,4 @@
-import {loc} from './simulation.js?v=030';
+import {loc} from './simulation.js?v=040';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export class Controls{
  constructor(el,{onInteract,onLight}={}){this.el=el;this.onInteract=onInteract;this.onLight=onLight;this.keys=new Set();this.yaw=0;this.pitch=0;this.joy={x:0,y:0};this.active=false;this.sprint=false;this.up=false;this.down=false;this.look=null;this.stick=null;this.sensitivity=.0043;this.bind()}

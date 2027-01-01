@@ -1,5 +1,6 @@
-import {blankPack,makeSurvival,floorAltitude,depthAt,maxOxygen,suitRating,survivalContext,survivalAction} from './survival.js?v=030';
-export const VERSION='0.3.0', TAU=Math.PI*2;
+import {habitatSafe,storageAccess,moduleBlocked,moduleContext,buildingAction,starterSafe} from './building.js?v=040';
+import {blankPack,makeSurvival,floorAltitude,depthAt,maxOxygen,suitRating,survivalContext,survivalAction,REEF_ROCKS} from './survival.js?v=040';
+export const VERSION='0.4.0', TAU=Math.PI*2;
 const V=(x,y,z)=>({x,y,z}),clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const loc=Object.freeze({base:V(0,3,7),rack:V(0,3,4),valve0:V(-3.1,3,-30.5),valve1:V(3.1,3,-30.5),recorder:V(0,2.4,-45),door:V(0,3,-32)});
 export const BASE_SHIFT=33;
@@ -15,13 +16,7 @@ export const migrateWreckPoint=p=>{
  return p;
 };
 // Natural reef clusters, shared by collision and renderer. The starting view is not a corridor.
-export const REEF_ROCKS=Object.freeze([
- {x:1.7,y:1.7,z:-9,rx:2.4,ry:1.7,rz:2.1},
- {x:-2.2,y:1.2,z:-12,rx:1.9,ry:1.2,rz:2.7},
- {x:2.0,y:2.1,z:-23,rx:2.4,ry:2.1,rz:2.0},
- {x:-4.6,y:1.8,z:-32,rx:2.7,ry:1.8,rz:2.3},
- {x:-9.0,y:2.4,z:-35,rx:2.8,ry:2.4,rz:2.4}
-]);
+export {REEF_ROCKS};
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 const near=(a,b,r=2.6)=>dist(a,b)<=r;
 const makePlayer=(id,kind='tutorial')=>({id,x:id==='p1'?-1.1:1.1,y:kind==='survival'?survivalLoc.base.y:loc.base.y,z:7,yaw:0,pitch:0,o2:100,hp:100,down:false,connected:true,light:true,lampTier:0,carrying:false,bag:blankPack(),suit:0,hunger:100});
@@ -30,7 +25,7 @@ const event=(s,msg)=>{s.event=msg;s.eventId++;s.revision++};
 export function join(s,id){if(!['p1','p2'].includes(id)||s.practice&&id==='p2')return false;if(!s.players[id])s.players[id]=makePlayer(id,s.kind);s.players[id].connected=true;event(s,id==='p1'?'Hostiteľ je pripravený':'Druhý potápač pripojený');return true}
 export function disconnect(s,id){const p=s.players[id];if(!p)return;p.connected=false;s.valves=s.valves.map(v=>v?.id===id?null:v);release(s);event(s,'Spojenie prerušené. Čakáme na návrat.')}
 export function reset(s){let old=s.players,practice=s.practice,kind=s.kind;Object.assign(s,createWorld({practice,kind}));for(let id of Object.keys(old)){s.players[id]=makePlayer(id,s.kind);s.players[id].connected=old[id].connected}event(s,'Expedícia obnovená')}
-export const baseSafe=(p,s)=>{const shift=s?.survival?BASE_SHIFT:0;return Math.abs(p.x)<4&&p.z>=3&&p.z<=11&&p.y>=1.2+shift&&p.y<5.7+shift;};
+export const baseSafe=(p,s)=>s?.survival?(starterSafe(p)||habitatSafe(s,p)):Math.abs(p.x)<4&&p.z>=3&&p.z<=11&&p.y>=1.2&&p.y<5.7;
 export const online=s=>s.practice||!!(s.players.p1?.connected&&s.players.p2?.connected);
 export const alive=p=>p&&p.connected&&!p.down;
 const solids=[
@@ -52,7 +47,7 @@ export function blocked(s,p,r=.31){if(p.x< -24||p.x>24||p.z< -64||p.z>15||p.y<(f
  const hit=(b,q)=>q.x+r>b.min.x&&q.x-r<b.max.x&&q.y+r>b.min.y&&q.y-r<b.max.y&&q.z+r>b.min.z&&q.z-r<b.max.z;
  if(!s.survival)return [...solids,...(s.doorOpen?[]:[doorBox])].some(b=>hit(b,p));
  const q=V(p.x-WRECK_SHIFT.x,p.y-WRECK_SHIFT.y,p.z-WRECK_SHIFT.z);
- return solids.slice(0,5).some(b=>hit(b,V(p.x,p.y-BASE_SHIFT,p.z)))||[...solids.slice(5),...(s.doorOpen?[]:[doorBox])].some(b=>hit(b,q))||REEF_ROCKS.some(a=>((p.x-a.x)/(a.rx+r))**2+((p.y-a.y-floorAltitude(a.x,a.z))/(a.ry+r))**2+((p.z-a.z)/(a.rz+r))**2<1)}
+ return moduleBlocked(s,p,r)||solids.slice(0,5).some(b=>hit(b,V(p.x,p.y-BASE_SHIFT,p.z)))||[...solids.slice(5),...(s.doorOpen?[]:[doorBox])].some(b=>hit(b,q))||REEF_ROCKS.some(a=>((p.x-a.x)/(a.rx+r))**2+((p.y-a.y-floorAltitude(a.x,a.z))/(a.ry+r))**2+((p.z-a.z)/(a.rz+r))**2<1)}
 const finite=(x,d=0)=>Number.isFinite(x)?x:d;
 export function movePlayer(s,id,input,dt){const p=s.players[id];if(!alive(p)||s.status!=='active'||!online(s))return;dt=clamp(finite(dt),0,.1);
  p.yaw=finite(input.yaw,p.yaw)%TAU;p.pitch=clamp(finite(input.pitch,p.pitch),-1.22,1.22);
@@ -64,13 +59,14 @@ export function movePlayer(s,id,input,dt){const p=s.players[id];if(!alive(p)||s.
 const release=s=>{for(let p of Object.values(s.players))p.carrying=false;s.recorder.attached=[]}
 export function context(s,id){const p=s.players[id];if(!alive(p)||s.status!=='active'||!online(s))return null;const peer=s.players[id==='p1'?'p2':'p1'];
  if(peer?.connected&&near(p,peer,2.6)){if(peer.down&&p.o2>=16)return {id:'revive',label:'ZACHRÁNIŤ PARTNERA'};if(!peer.down&&peer.o2<78&&p.o2>37)return {id:'share',label:'ZDIEĽAŤ KYSLÍK'}}
- if(s.survival&&!p.carrying){const c=survivalContext(s,p,q=>baseSafe(q,s));if(c)return c;}
+ if(s.survival&&!p.carrying){const c=moduleContext(s,p)||survivalContext(s,p,q=>storageAccess(s,q));if(c)return c;}
  if(p.carrying)return {id:'recorder',label:'PUSTIŤ SCHRÁNKU'};
  if(!s.doorOpen){for(let i=0;i<2;i++)if(near(p,worldLocations(s)['valve'+i],2.65))return {id:'valve'+i,label:s.valves[i]?.id===id?'PODRŽ POLOHU':'AKTIVOVAŤ VENTIL'};}
  if(s.doorOpen&&!s.recorder.delivered&&near(p,s.recorder,2.7))return {id:'recorder',label:'UCHOPIŤ SCHRÁNKU'};
  return null}
 export function action(s,id,what){let p=s.players[id];if(!alive(p)||!online(s)||s.status!=='active')return false;let peer=s.players[id==='p1'?'p2':'p1'];
- if(s.survival&&typeof what==='string'&&(what==='deposit'||what==='eat'||what==='take:fish'||what.startsWith('catch:')||what.startsWith('gather:')||what.startsWith('craft:')))return survivalAction(s,p,what,q=>baseSafe(q,s),event);
+ if(s.survival&&typeof what==='string'&&/^(build|remove|enter|exit):/.test(what))return buildingAction(s,p,what,blocked,event);
+ if(s.survival&&typeof what==='string'&&(what==='deposit'||what==='eat'||what.startsWith('take:')||what.startsWith('catch:')||what.startsWith('gather:')||what.startsWith('craft:')))return survivalAction(s,p,what,q=>baseSafe(q,s),event,q=>storageAccess(s,q));
  if(what==='light'){p.light=!p.light;return true}
  if(what==='revive'&&peer?.connected&&peer.down&&near(p,peer,2.6)&&p.o2>=16){p.o2-=12;peer.down=false;peer.hp=55;peer.o2=25;event(s,'Partner zachránený');return true}
  if(what==='share'&&alive(peer)&&near(p,peer,2.6)&&p.o2>37&&peer.o2<78){let amt=Math.min(18,p.o2-24,maxOxygen(peer)-peer.o2);p.o2-=amt;peer.o2+=amt;event(s,'Kyslík zdieľaný');return true}
@@ -92,4 +88,4 @@ export function step(s,dt){if(s.status!=='active'||!online(s))return;dt=clamp(fi
  }}
  if(Object.values(s.players).every(p=>p.down)){if(s.survival){for(const p of Object.values(s.players)){p.x=p.id==='p1'?-1.1:1.1;p.y=worldLocations(s).base.y;p.z=7;p.hp=100;p.o2=maxOxygen(p);p.hunger=Math.max(p.hunger,25);p.down=false;}event(s,'Núdzová evakuácia na základňu');}else{s.status='failed';event(s,'Obaja potápači vyradení')}}
 }
-export function objective(s,id){if(s.survival){const p=s.players[id];if(!online(s))return 'Čaká sa na partnera';if(p?.down)return 'Partner musí pomôcť';if(depthAt(p.y)>suitRating(p))return 'NEBEZPEČNÝ TLAK – stúpaj!';if(p.o2<20)return 'NÍZKY KYSLÍK – vynor sa alebo nájdi úkryt';if(p.suit===0)return 'Nazbieraj suroviny a vyrob tlakový oblek';if(p.suit===1)return 'Preskúmaj hlbinnú priekopu';return 'Objavuj oceán vlastným tempom';}if(s.status==='complete')return 'Výskumná schránka doručená';if(s.status==='failed')return 'Expedícia zlyhala';if(!online(s))return 'Čaká sa na partnera';if(!s.doorOpen){let v=s.valves.findIndex(x=>x?.id===id);return v>=0?'Zostaň pri ventile. Partner: druhý ventil!':'Aktivujte oba ventily pri vraku'}if(!s.recorder.attached.length)return 'Nájdite výskumnú schránku vo vraku';if(s.recorder.attached.length===1&&!s.practice)return 'Obaja uchopte schránku';return 'Spoločne dopravte schránku na základňu'}
+export function objective(s,id){if(s.survival){const p=s.players[id];if(!online(s))return 'Čaká sa na partnera';if(p?.down)return 'Partner musí pomôcť';if(!baseSafe(p,s)&&depthAt(p.y)>suitRating(p))return 'NEBEZPEČNÝ TLAK – stúpaj!';if(p.o2<20)return 'NÍZKY KYSLÍK – vynor sa alebo nájdi úkryt';if(p.suit===0)return 'Nazbieraj suroviny a vyrob tlakový oblek';if(p.suit===1)return 'Preskúmaj hlbinnú priekopu';return 'Objavuj oceán vlastným tempom';}if(s.status==='complete')return 'Výskumná schránka doručená';if(s.status==='failed')return 'Expedícia zlyhala';if(!online(s))return 'Čaká sa na partnera';if(!s.doorOpen){let v=s.valves.findIndex(x=>x?.id===id);return v>=0?'Zostaň pri ventile. Partner: druhý ventil!':'Aktivujte oba ventily pri vraku'}if(!s.recorder.attached.length)return 'Nájdite výskumnú schránku vo vraku';if(s.recorder.attached.length===1&&!s.practice)return 'Obaja uchopte schránku';return 'Spoločne dopravte schránku na základňu'}

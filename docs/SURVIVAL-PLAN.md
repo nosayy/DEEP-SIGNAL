@@ -31,3 +31,16 @@ User found the building straight opposite the starter shelter illogical. Referen
 
 ## 0.3 verification
 21/21 unit checks passed. Browser survival and tutorial transport fixtures pass, food UI passes, layout mode switching and relocated gate, geode pickup, optional recorder delivery and lamp recipe UI pass. Visual shots inspected from refuge, reef and fault. Local fixture transport is not real internet WebRTC; actual physical POCO FPS remains unmeasured for 0.3.
+
+## 0.4 modular habitat implementation plan
+- New construction mineral deposits distributed around the reef and lower shelf, separate from pressure-suit economy; bag is the physical construction resource.
+- Build menu, aim-based 2m snapped ghost, validated placement and overlap/terrain checks. Three modules: pressure habitat (4 mineral), current turbine (2 mineral), waterproof shared-storage locker (1 mineral).
+- Host validates build, entrance/exit, deconstruction and resources. No fake prebuilt rooms. Turbine provides two units to nearby habitats (10m radius, 6m vertical range); a powered habitat refills oxygen and supports shared inventory/crafting. Unpowered habitat does not refill. Occupied rooms and power supplying occupants cannot be removed.
+- State and model share coordinates and cylinder collision. Player enters/exits via visible hatch with proximity validation; no teleport from a remote location. Locker grants storage access, no oxygen. Refunds require space in personal bag. Existing saves preserve materials/suits/research; module list is validated on load.
+- Tests: construction cost/range/overlap, power allocation, pressure/oxygen, hatch, occupied-room removal, locker transfer, save migration, two-browser UI sync. Real WebRTC still final acceptance only.
+
+User direction 1.1.2027: prioritize playable mechanics and systems, leave advanced visual polish until later. Keep current clear prototype art, avoid spending development blocks on cosmetics.
+
+## 0.4 verified mechanics
+29/29 unit tests passed, including atomic two-diver construction, grid/range/overlap, stable power allocation, pressure/oxygen, occupied-room power protection, shared storage, valid save restoration and 0.3 migration. The two-browser construction fixture passed: actual UI gathering six minerals, host placement preview and habitat, guest turbine, synchronized modules, visible hatch entry/exit, powered oxygen/crafting access, save/reload. Local transport is not real internet WebRTC. No physical two-phone test requested before final.
+Next functional block: water/thirst and cooking, basic tool crafting and gathering (cutting/scanning/repair), better inventory use; then habitat connectors, expanded exploration and submersibles. Keep graphics at prototype quality until the core gameplay is complete.

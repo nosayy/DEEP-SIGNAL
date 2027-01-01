@@ -1,15 +1,17 @@
-import {createWorld,join,VERSION,blocked,loc,migrateWreckPoint} from './simulation.js?v=030';
-import {MATERIALS,RESOURCE_NODES,FISH_COUNT,SUITS,maxOxygen} from './survival.js?v=030';
+import {restoreModules} from './building.js?v=040';
+import {createWorld,join,VERSION,blocked,loc,migrateWreckPoint} from './simulation.js?v=040';
+import {MATERIALS,RESOURCE_NODES,FISH_COUNT,SUITS,maxOxygen} from './survival.js?v=040';
 const isNum=(v,lo,hi)=>Number.isFinite(v)&&v>=lo&&v<=hi;
 export const encodeSave=s=>JSON.stringify({schema:1,world:s});
 export function decodeSave(raw,practice){
  try{
   const data=JSON.parse(raw),w=data.world;
-  if(data.schema!==1||!['0.2.0',VERSION].includes(w.version)||w.kind!=='survival'||w.practice!==practice||!w.survival||!w.players?.p1)return null;
+  if(data.schema!==1||!['0.2.0','0.3.0',VERSION].includes(w.version)||w.kind!=='survival'||w.practice!==practice||!w.survival||!w.players?.p1)return null;
   const s=createWorld({practice,kind:'survival'}),migrate=w.version==='0.2.0',point=p=>migrate?migrateWreckPoint(p):p;
   for(const k of MATERIALS){const n=w.survival.storage[k]??0;if(!Number.isInteger(n)||n<0||n>999)return null;s.survival.storage[k]=n;}
   for(const n of RESOURCE_NODES)if(w.survival.collected[n.id]===true)s.survival.collected[n.id]=true;
   for(let i=0;i<FISH_COUNT;i++){let t=w.survival.fishCaught?.['f'+i];if(isNum(t,0,1e9))s.survival.fishCaught['f'+i]=t}
+  if(!restoreModules(s,w.survival.modules))return null;
   s.doorOpen=w.doorOpen===true;
   if(isNum(w.time,0,1e9))s.time=w.time;
   if(w.recorder?.delivered===true)s.recorder.delivered=true;
