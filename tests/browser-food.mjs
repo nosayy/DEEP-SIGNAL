@@ -23,7 +23,7 @@ try{
  if(i===undefined)throw Error('No isolated edible fish');let q=m.fishPosition(i,s.time);window.__deep.teleport(q.x,q.y,q.z);});
  await wait(c,()=>!document.getElementById('interact').disabled&&document.getElementById('interact').textContent.includes('CHYTIŤ'));
  await c.click('#interact');await wait(c,()=>window.__deep.state.players.p1.bag.fish===1);
- await c.click('#inventory');await c.waitForFunction(()=>!document.getElementById('eat').disabled);
+ await c.click('#inventory');await c.click('[data-craft-tab=food]');await c.waitForFunction(()=>!document.getElementById('eat').disabled);
  const hp=(await state(c)).players.p1.hunger;await c.click('#eat');await wait(c,()=>window.__deep.state.players.p1.bag.fish===0);assert.ok((await state(c)).players.p1.hunger>=hp);await c.click('#close-inventory');
  await c.screenshot({path:'qa/survival-food.png'});
  assert.deepEqual(errors,[]);console.log('EDIBLE FISH UI CHECK PASS');
