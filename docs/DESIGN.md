@@ -1,0 +1,12 @@
+# DEEP SIGNAL – Chapter 1: the lost recorder
+Owner: Dávid Petraško. Android-first first-person online co-op for two equal divers. Shared mobile submarine base; no mandatory fixed roles. Both must have meaningful work and interact.
+## First playable mission v0.1.0
+Two players join by room code. Start inside the flooded entry bay of the expedition sub with oxygen. Follow beacon across a compact deep-water valley to a wreck. Find two distinct valves near its entrance; each diver can operate either, both stations must be occupied concurrently to unlock the bulkhead. Inside, recover a heavy research recorder; both attach to carry it together, stay within 4m. Return to submarine recovery rack together to complete. Oxygen is consumed outside base, refilled at base; one diver can share oxygen or revive the other. If both incapacitated mission can restart. No single player fake co-op; separate solo practice has assist explicitly labeled. Host disconnect freezes mission; reconnect supported with host present; no external persistent server in v0.1.0.
+## Controls
+Landscape Android, one analog motion stick (camera-aligned forward/back, strafe), right drag to look. Swim forward follows pitch, up/down buttons for precise vertical movement, sprint toggle/hold and one contextual interaction. Flashlight optional. Desktop WASD mouse, E interact, space/C dive/ascend. Touch pointer ownership, safe areas, orientation pause/clear. Minimal HUD oxygen/health/objective, partner distance/name and beacon. No paid services.
+## Visual direction
+Atmospheric dark-blue water, volumetric-style underwater haze, shafts/caustics and particles, readably lit wreck and submarine. Procedural rock, kelp, metal PBR textures and geometry, animated diver silhouette, first-person equipment. Conservative mobile draw budget. Not an open world; first area only.
+## Scope
+First playable mission with functional start, finish, restart, lobby, sync, reconnect and debug lab. Future content only after physical two-phone test. No monetization, ads, account system, Play Store wrapper, expansive ocean or complex physics simulation before core works.
+## Network
+PeerJS WebRTC data channel public signaling; host-authoritative shared state and validated client input/action. Local prediction for guest, reconciliation, low rate snapshots. A connection may need TURN on strict NAT; no promise of cross-network until physically tested. Use HTTPS GitHub Pages; local signaling only in automated localhost tests.

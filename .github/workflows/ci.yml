@@ -1,0 +1,14 @@
+name: Deep Signal QA
+on:
+  push:
+  pull_request:
+jobs:
+  simulation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/*.test.js
+      - run: for file in src/*.js; do node --check "$file"; done
