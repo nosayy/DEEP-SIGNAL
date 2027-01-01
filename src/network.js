@@ -1,6 +1,6 @@
-import {VERSION,joinGame,disconnectGame,startCampaign,online,tick,dispatch} from './carLogic.js?v=100';
-import {movePlayer,CLAMP} from './player.js?v=100';
-import {PARTS,UPGRADES} from './shop.js?v=100';
+import {VERSION,joinGame,disconnectGame,startCampaign,online,tick,dispatch} from './carLogic.js?v=200';
+import {movePlayer,CLAMP} from './player.js?v=200';
+import {PARTS,UPGRADES} from './shop.js?v=200';
 const PREFIX='dvoj-servis-ultra-';
 const SAVE='dvoj-servis-host-v100';
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -24,7 +24,7 @@ export function sanitizeCommand(c){
 }
 function peerOptions(){const local=['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('local');return local?{host:'127.0.0.1',port:9000,path:'/peerjs',secure:false,debug:0,config:{iceServers:[]}}:{debug:0}}
 export class Session{
- static savedHost(){try{const x=JSON.parse(sessionStorage.getItem(SAVE));if(x?.world?.version===VERSION&&validCode(x.code)&&x.world.players?.p1&&Array.isArray(x.world.items)){x.world.players.p1.connected=true;if(x.world.players.p2)disconnectGame(x.world,'p2');return x}}catch{}return null}
+ static savedHost(){try{const x=JSON.parse(sessionStorage.getItem(SAVE));if([VERSION,'1.0.0'].includes(x?.world?.version)&&validCode(x.code)&&x.world.players?.p1&&Array.isArray(x.world.items)){x.world.version=VERSION;x.world.players.p1.connected=true;if(x.world.players.p2)disconnectGame(x.world,'p2');return x}}catch{}return null}
  static clearHost(){try{sessionStorage.removeItem(SAVE)}catch{}}
  constructor({world,onState,onStatus,onConnected}={}){this.world=world;this.onState=onState;this.onStatus=onStatus;this.onConnected=onConnected;this.role=null;this.code=null;this.token=null;this.peer=null;this.conn=null;this.dead=false;this.seq=0;this.lastSeq=-1;this.remoteInput={};this.lastRemote=0;this.lastSnapshot=0;this.retry=null;this.snapTimer=0;this.saveTimer=0;this.joinTimer=null;this.isReady=false;}
  message(s){this.onStatus?.(s)}
@@ -78,12 +78,12 @@ export class Session{
  tick(dt,localInput){
   if(this.dead)return;
   if(this.role==='host'){
-   if(this.conn?.open&&this.lastRemote&&now()-this.lastRemote>6500){try{this.conn.close()}catch{}}
+   if(this.conn?.open&&this.lastRemote&&now()-this.lastRemote>18000){try{this.conn.close()}catch{}}
    if(online(this.world)){movePlayer(this.world,'p1',sanitizeInput(localInput),dt);movePlayer(this.world,'p2',now()-this.lastRemote<450?this.remoteInput:{},dt);tick(this.world,dt)}
    this.snapTimer+=dt;if(this.snapTimer>.09){this.snapTimer=0;this.snapshot()}this.saveTimer+=dt;if(this.saveTimer>2){this.saveTimer=0;this.save()}this.onState?.(this.world);
   }else if(this.role==='guest'){
    this.snapTimer+=dt;if(this.snapTimer>.05){this.snapTimer=0;this.send({type:'input',seq:++this.seq,input:sanitizeInput(localInput)})}
-   if(this.isReady&&now()-this.lastSnapshot>7500){this.isReady=false;try{this.conn?.close()}catch{};this.message('Čakám na hostiteľa…');this.scheduleRetry()}
+   if(this.isReady&&now()-this.lastSnapshot>18000){this.isReady=false;try{this.conn?.close()}catch{};this.message('Čakám na hostiteľa…');this.scheduleRetry()}
   }
  }
  save(){if(this.role==='host'&&this.code){try{sessionStorage.setItem(SAVE,JSON.stringify({code:this.code,token:this.token,world:this.world}))}catch{}}}

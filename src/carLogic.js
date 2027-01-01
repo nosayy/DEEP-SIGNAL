@@ -1,6 +1,6 @@
-import {CLAMP,distance,near,STATIONS,TARGETS,WHEELS,TOOL_POSITIONS,makePlayer,spawnItem,heldItem,closestPickup,pickItem,releaseHeld,knockPlayer,tickPlayers,tickItems,isScrap,spillAt} from './player.js?v=100';
-import {PARTS,UPGRADES,blankUpgrades,buyUpgrade,payDebt,purchasePart} from './shop.js?v=100';
-export const VERSION='1.0.0';
+import {CLAMP,distance,near,STATIONS,TARGETS,WHEELS,TOOL_POSITIONS,makePlayer,spawnItem,heldItem,closestPickup,pickItem,releaseHeld,knockPlayer,tickPlayers,tickItems,isScrap,spillAt} from './player.js?v=200';
+import {PARTS,UPGRADES,blankUpgrades,buyUpgrade,payDebt,purchasePart} from './shop.js?v=200';
+export const VERSION='2.0.0';
 export const COLORS={red:'#e75e63',blue:'#398ee5',green:'#50b785',yellow:'#f1bf4c'};
 export const COLOR_NAMES={red:'Červená',blue:'Modrá',green:'Zelená',yellow:'Žltá'};
 export const FAULT_NAMES={bumper:'Preliačený nárazník',paint:'Poškodený lak',glass:'Prasknuté sklo',lightL:'Ľavé svetlo',lightR:'Pravé svetlo',coolant:'Chladiaca kvapalina',belt:'Rozvodový remeň',oilpan:'Olejová vaňa',oil:'Motorový olej',battery:'Vybitá batéria',alternator:'Alternátor',fuse:'Spálená poistka',exhaust:'Deravý výfuk'};

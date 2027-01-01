@@ -1,10 +1,16 @@
-# DVOJ-SERVIS: Totálny chaos Ultra — 1.0.0
-Originálny 3D greybox pre dvoch mechanikov. 7 dní, 13 áut, spoločný dlh 10 000 €, reputácia a finálny Hypercar. Od výhry k voľnej hre alebo novej kampani.
+# DVOJ-SERVIS: Totálny chaos Ultra — 2.0.0
+Original 3D kooperatívna autodielňa pre dvoch mechanikov. Sedem dní, 13 áut, spoločný dlh 10 000 €, reputácia a finálny Hypercar. Od výhry k voľnej hre alebo novej kampani.
 
-**Spustenie:** https://nosayy.github.io/DEEP-SIGNAL/ (použitý už vyprázdnený repozitár). Na dvoch zariadeniach otvorte rovnaký odkaz. Prvý vytvorí miestnosť, druhý zadá 6-miestny kód. Hostiteľ musí ostať online. Mobil najlepšie na šírku: joystick, zdvihnúť/položiť/rozbaliť, použiť, hodiť. PC: WASD/šípky, E/F/G. Prácu preruší pohyb, pustenie predmetu alebo zásah; pri hustení stlačte STOP medzi 90–100 %.
+**Spustenie:** https://nosayy.github.io/DEEP-SIGNAL/?v=200. Otvorte rovnaký odkaz na dvoch zariadeniach. Prvý hráč vytvorí miestnosť, druhý zadá šesťmiestny kód. Hostiteľ musí ostať online. Mobil najlepšie na šírku: joystick, zdvihnúť/položiť/rozbaliť, použiť, hodiť. PC: WASD/šípky, E/F/G. Prácu preruší pohyb, pustenie predmetu alebo zásah; pri hustení stlačte STOP medzi 90–100 %.
 
-Opravy: diagnostika OBD, kolesá/brzdy/tlmiče/tlak, kapota/olej/rozvody/chladiaca, požiar, batéria/nabíjačka/alternátor/poistka/istič, sklo/svetlá/výfuk/kladivo/lak. Fyzika predmetov, knock-out, mláky, šrot, zdvihák, objednávanie dielov, deväť vylepšení a splátky dlhu. Hostiteľ riadi zdieľaný stav, hosť posiela validované akcie; pri odpojení sa kampaň zastaví a opätovné spojenie v rovnakej karte obnoví stav. Uloženie relácie je v sessionStorage hostiteľa; nejde o nezávislý persistentný server.
+## Vizuálny upgrade
+Päť originálnych GLB modelov vytvorených v Blenderi 4.3.2 cez bpy. Garáž s cutaway pohľadom, hydraulické vybavenie a vylepšenia, štyri artikulované autá, 27 prenosných dielov/náradia a dvaja animovateľní mechanici. PBR mapy Base Color, normal, packed roughness/metallic, emission na vybraných materiáloch; JPEG 512/1024 px. ACES, lokálna PMREM environment mapa, jedno 1024² tieňové svetlo, adaptívne DPR do 1.5, 160 častíc pre požiar, hasenie, iskry, lakovanie a konfety. Bez náročného bloom/postprocessingu. Päť súborov spolu 7.997 MB (7.63 MiB). Build krok nie je potrebný.
 
-**QA:** 14/14 automatických testov prešlo, vrátane všetkých 7 dní, 13 zákaziek, finále, výhry, novej kampane, prehry, voľnej hry, dielov a nehôd. Dve lokálne browserové inštancie cez testovací transport overili lobby, synchronizáciu, pohyb, dotykový joystick, prvú zákazku cez UI, reconnect, objednanie a rozbalenie dielu, nákup vylepšenia, spoločnú pripravenosť, prehru a reštart. Lokálny natívny WebRTC test nemal žiadnych ICE kandidátov; skutočné internetové spojenie cez PeerJS ešte treba potvrdiť na dvoch fyzických zariadeniach. Žiadny platený backend. Nejde o finálnu grafiku.
+## Mechaniky
+Diagnostika OBD, kolesá/brzdy/tlmiče/tlak, kapota/olej/rozvody/chladiaca, požiar, batéria/nabíjačka/alternátor/poistka/istič, sklo/svetlá/výfuk/kladivo/lak. Fyzika predmetov, knock-out, mláky, šrot, zdvihák, objednávanie dielov, deväť vylepšení a splátky dlhu. Hostiteľ riadi zdieľaný stav, hosť posiela validované akcie; pri odpojení sa kampaň zastaví a opätovné spojenie v rovnakej karte obnoví stav. Uloženie relácie v sessionStorage hostiteľa; 1.0 uložená relácia sa migruje na 2.0. Nejde o nezávislý persistentný server.
 
-Three.js 0.170.0 a PeerJS 1.5.4 sa načítavajú z CDN; hra nemá build krok.
+## Reprodukcia a QA
+`node --test tests/*.test.mjs` (Node 22+). Vizuálne podklady: `blender -b -t 2 --python tools/blender/garage.py` a analogicky equipment.py, cars.py, props.py, players.py. Pozri [vizuálny plán](docs/VISUAL-UPGRADE.md).
+19 automatických testov vrátane kampane, všetkých mechaník, GLB hierarchie, vnorených textúr a dátového rozpočtu. Dve lokálne browserové inštancie cez testovací transport načítali GLB, všetky štyri autá, zdvihnutú kapotu, oddelené koleso, výpadok prúdu, vylepšenia a synchronizáciu, OBD opravu cez dotykový HUD a obnovenie stavu po opätovnom pripojení. Prvé meranie v 794×375 softvérovom WebGL: 287 draw calls, 60 975 trojuholníkov (vrátane tieňov). Skutočné internetové spojenie cez PeerJS a 60 FPS na fyzickom smartfóne vyžadujú zariadenie; softvérový WebGL test nie je meranie reálneho mobilného GPU.
+
+Three.js 0.170.0 a PeerJS 1.5.4 sa načítavajú z CDN.

@@ -1,8 +1,8 @@
-import {VERSION,newGame,online,context,orderChecklist,neededParts,stockCount,dispatch,tick} from './carLogic.js?v=100';
-import {Session,validCode} from './network.js?v=100';
-import {GarageView,itemName} from './world.js?v=100';
-import {PARTS,UPGRADES,partPrice} from './shop.js?v=100';
-import {movePlayer,heldItem,distance,STATIONS} from './player.js?v=100';
+import {VERSION,newGame,online,context,orderChecklist,neededParts,stockCount,dispatch,tick} from './carLogic.js?v=200';
+import {Session,validCode} from './network.js?v=200';
+import {GarageView,itemName} from './world.js?v=200';
+import {PARTS,UPGRADES,partPrice} from './shop.js?v=200';
+import {movePlayer,heldItem,distance,STATIONS} from './player.js?v=200';
 const $=id=>document.getElementById(id);
 const show=(id,v)=>$(id).classList.toggle('hidden',!v);
 const money=n=>new Intl.NumberFormat('sk-SK',{maximumFractionDigits:0}).format(n)+' €';
@@ -10,7 +10,7 @@ let s=newGame(),id='p1',session=null,mode='menu',view=null,overlay=null,ctx={},l
 const keys=new Set();let joy={x:0,z:0,pointer:null};
 const localTest=['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('local');
 const debug=new URLSearchParams(location.search).has('debug');show('debug-info',debug);
-function scene(){if(view)return true;try{view=new GarageView($('canvas'));return true}catch(e){$('fatal-text').textContent='WebGL sa nepodarilo inicializovať: '+e.message;show('fatal',true);return false}}
+function scene(){if(view)return view.assetsReady;try{view=new GarageView($('canvas'));view.ready.then(()=>{$('host').disabled=false;$('join').disabled=false;setStatus(Session.savedHost()?'Uložená dielňa je dostupná · Vytvoriť hru ju obnoví.':'Vytvor miestnosť alebo zadaj kód partnera.');}).catch(e=>{$('fatal-text').textContent='3D modely sa nepodarilo načítať: '+e.message;show('fatal',true)});return false}catch(e){$('fatal-text').textContent='WebGL sa nepodarilo inicializovať: '+e.message;show('fatal',true);return false}}
 function clearInput(){keys.clear();joy={x:0,z:0,pointer:null};$('knob').style.transform='translate(0,0)'}
 function setStatus(text){netMessage=text;$('menu-status').textContent=text;$('lobby-status').textContent=text;$('offline-status').textContent=text+' · čas a opravy sú pozastavené.'}
 function setOverlay(name){overlay=name;clearInput();show('parts-screen',name==='parts');show('details-screen',name==='details');show('pause-screen',name==='pause');if(name==='parts')partsKey=''}
@@ -89,7 +89,7 @@ function screens(){
 function setAction(key,a,fallback){const b=$(key);b.disabled=!a||!inputEnabled();b.querySelector('b').textContent=a?.label||fallback}
 function hud(now){
  const p=s.players[id],car=s.car;if(!p)return;
- $('day').textContent=s.endless?'∞ '+s.day:s.day+'/7';$('cash').textContent=money(s.cash);$('debt').textContent=money(s.debt);$('reputation').textContent=s.reputation+'%';const sec=Math.max(0,Math.ceil(s.clock||0));$('timer').textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');$('timebar').style.width=(s.maxClock?Math.max(0,100*s.clock/s.maxClock):0)+'%';$('timebar').style.background=s.clock/s.maxClock<.2?'#f47772':'#f0ca4a';
+ $('day').textContent=s.endless?'∞ '+s.day:s.day+'/7';$('cash').textContent=money(s.cash);$('debt').textContent=money(s.debt);$('debtbar').style.width=Math.max(0,Math.min(100,(10000-s.debt)/100))+'%';$('reputation').textContent=s.reputation+'%';const sec=Math.max(0,Math.ceil(s.clock||0));$('timer').textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');$('timebar').style.width=(s.maxClock?Math.max(0,100*s.clock/s.maxClock):0)+'%';$('timebar').style.background=s.clock/s.maxClock<.2?'#f47772':'#f0ca4a';
  $('order-name').textContent=car?.name||'Čaká sa';$('order-reason').textContent=car?.reason||'';$('order-count').textContent=s.endless?'∞':(s.orderIndex+1)+'/'+(s.day===7?1:2);
  const list=orderChecklist(s),key=list.join('|');if(key!==listKey){listKey=key;$('checklist').innerHTML=(list.length?list.slice(0,4):['Všetky chyby opravené']).map(k=>'<li>'+k+'</li>').join('')+(list.length>4?'<li>+'+(list.length-4)+' ďalších</li>':'');$('detail-list').innerHTML=(list.length?list:['Všetky chyby opravené.']).map(k=>'<li>'+k+'</li>').join('');}
  $('detail-reason').textContent=car?.reason||'';$('network-status').textContent=online(s)?'● CO-OP':'○ ODPOJENÉ';let partner=s.players[id==='p1'?'p2':'p1'];$('partner').textContent=partner?.connected?'KOLEGA '+Math.round(distance(p,partner))+' m'+(partner.stun>0?' · KO':''):'KOLEGA ODPOJENÝ';$('power').textContent=s.power?'⚡ PRÚD OK':'⚠ VÝPADOK PRÚDU';$('power').classList.toggle('warn',!s.power);let battery=s.items.find(i=>i.state==='charging');$('charge-info').textContent=(battery?'BATÉRIA '+Math.max(0,battery.remaining).toFixed(1)+' s':'')+(s.deliveries.length?' · KURIÉR '+s.deliveries.length:'');
@@ -109,9 +109,9 @@ function frame(now){
  if(mode==='game'){
   const inp=input();session?.tick(dt,inp);
   if(session?.role==='guest'&&inputEnabled())movePlayer(s,id,inp,dt,{predict:true});
-  if(now-lastDraw>=15.5){lastDraw=now;screens();hud(now);view.render(s,id,dt,time);frames++}
- }else if(now-lastDraw>=66){lastDraw=now;view.render(s,'p1',dt,time)}
+  if(now-lastDraw>=1000/60-.2){const gap=now-lastDraw;lastDraw=gap>100?now:Math.min(now,lastDraw+1000/60);screens();hud(now);view.render(s,id,dt,time);frames++}
+ }else if(now-lastDraw>=115){lastDraw=now;view.render(s,'p1',dt,time)}
  if(now-fpsStart>=1000){$('fps').textContent=Math.round(frames*1000/(now-fpsStart))+' FPS · '+VERSION;frames=0;fpsStart=now}
 }
 requestAnimationFrame(frame);scene();
-if(localTest)window.__garage={get state(){return s},get mode(){return mode},get session(){return session},get context(){return ctx},get input(){return input()},teleport(pid,x,z,yaw){if(session?.role!=='host'||!s.players[pid])return;Object.assign(s.players[pid],{x,z,vx:0,vz:0,...(Number.isFinite(yaw)?{facing:yaw}:{})});session.snapshot()},act(cmd){return send(cmd)},snapshot(){session?.snapshot()},advance(seconds){if(session?.role!=='host')return;for(let i=0;i<Math.ceil(seconds/.05);i++)tick(s,.05);session.snapshot()},st:STATIONS};
+if(localTest)window.__garage={get state(){return s},get mode(){return mode},get session(){return session},get context(){return ctx},get view(){return view},get input(){return input()},teleport(pid,x,z,yaw){if(session?.role!=='host'||!s.players[pid])return;Object.assign(s.players[pid],{x,z,vx:0,vz:0,...(Number.isFinite(yaw)?{facing:yaw}:{})});session.snapshot()},act(cmd){return send(cmd)},snapshot(){session?.snapshot()},advance(seconds){if(session?.role!=='host')return;for(let i=0;i<Math.ceil(seconds/.05);i++)tick(s,.05);session.snapshot()},st:STATIONS};
