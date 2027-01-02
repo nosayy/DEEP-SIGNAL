@@ -12,11 +12,14 @@ export const UPGRADES=Object.freeze({
  generator:{name:'Záložný generátor',price:650,desc:'Odstráni výpadky prúdu'},
  vacuum:{name:'Automatický vysávač oleja',price:480,desc:'Automaticky uprace mláky'},
  courier:{name:'Expresný kuriér',price:550,desc:'Diely za 1,5 s a o 20 % lacnejšie'},
- coffee:{name:'Kávovar pre zákazníkov',price:390,desc:'Trpezlivosť zákazníkov +30 %'}
+ coffee:{name:'Kávovar pre zákazníkov',price:390,desc:'Trpezlivosť zákazníkov +30 %'},
+ warehouse:{name:'Skladový prístavok',price:600,desc:'Nové pravé krídlo, až 20 objednávok, diely o 10 % lacnejšie',expansion:true},
+ paintBooth:{name:'Lakovňa a miešareň',price:800,desc:'Nové ľavé krídlo, namiešaj správnu farbu, rýchlejšie lakovanie',expansion:true}
 });
 export const blankUpgrades=()=>Object.fromEntries(Object.keys(UPGRADES).map(k=>[k,false]));
-export const partPrice=(s,type)=>PARTS[type]?Math.ceil(PARTS[type].price*(s.upgrades.courier?.8:1)):null;
+export const partPrice=(s,type)=>PARTS[type]?Math.ceil(PARTS[type].price*(s.upgrades.courier?.8:1)*(s.upgrades.warehouse?.9:1)):null;
+export const deliveryLimit=s=>s.upgrades.warehouse?20:12;
 export const deliveryTime=s=>s.upgrades.courier?1.5:4.0;
 export function buyUpgrade(s,key){const u=UPGRADES[key];if(s.phase!=='shop'||!u||s.upgrades[key]||s.cash<u.price)return false;s.cash-=u.price;s.upgrades[key]=true;s.stats.upgrades++;return true}
 export function payDebt(s,amount){if(s.phase!=='shop'||!Number.isInteger(amount)||amount<=0)return false;const paid=Math.min(amount,s.cash,s.debt);if(paid<=0)return false;s.cash-=paid;s.debt-=paid;return true}
-export function purchasePart(s,type){let price=partPrice(s,type);if(s.phase!=='active'||price===null||s.cash<price||s.deliveries.length>=12)return false;s.cash-=price;s.stats.partCosts+=price;s.deliveries.push({type,remaining:deliveryTime(s)});return true;}
+export function purchasePart(s,type){let price=partPrice(s,type);if(s.phase!=='active'||price===null||s.cash<price||s.deliveries.length>=deliveryLimit(s))return false;s.cash-=price;s.stats.partCosts+=price;s.deliveries.push({type,remaining:deliveryTime(s)});return true;}

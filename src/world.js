@@ -1,13 +1,13 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {STATIONS,TARGETS,WHEELS,isScrap} from './player.js?v=210';
-import {COLORS} from './carLogic.js?v=210';
+import {STATIONS,TARGETS,WHEELS,isScrap} from './player.js?v=220';
+import {COLORS} from './carLogic.js?v=220';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),lerp=T.MathUtils.lerp;
-const modelURL=f=>new URL('../assets/'+f+'.glb?v=200',import.meta.url).href;
+const modelURL=f=>new URL('../assets/'+f+'.glb?v='+(f==='expansions'?220:200),import.meta.url).href;
 const names={wrench:'UŤAHOVÁK',obd:'OBD',extinguisher:'HASIČÁK',hammer:'KLADIVO',welder:'ZVÁRAČKA',pan:'ZÁCHYTNÁ VAŇA',mop:'MOP',compressor:'KOMPRESOR',wheel:'KOLESO',brake:'BRZDA',shock:'TLMIČ',belt:'REMEŇ',oil:'OLEJ',coolant:'CHLADIACA',oilpan:'OLEJ. VAŇA',fuse:'POISTKA',alternator:'ALTERNÁTOR',glass:'SKLO',light:'SVETLO',battery:'BATÉRIA','battery-flat':'VYBITÁ','battery-charged':'NABITÁ','paint-red':'ČERVENÁ','paint-blue':'MODRÁ','paint-green':'ZELENÁ','paint-yellow':'ŽLTÁ',package:'BALÍK'};
 export const itemName=t=>names[t]||(isScrap(t)?'ŠROT '+(names[t.slice(6)]||t.slice(6).toUpperCase()):String(t).toUpperCase());
-const files=['garage','equipment','cars','props','player_models'];
+const files=['garage','equipment','cars','props','player_models','expansions'];
 const sides=['fl','fr','rl','rr'];
 const PAINT_TONES={red:'#ba202e',blue:'#1558ad',green:'#218253',yellow:'#d8a224'};
 const glbTemplate=(root,name)=>{const o=root.getObjectByName(name);if(!o)throw Error('Chýba GLB uzol '+name);return o};
@@ -58,6 +58,19 @@ export class GarageView{
   for(const kind of ['sedan','van','sports','hypercar']){const car=glbTemplate(this.templates.cars,kind);for(const k of ['body','hood','bumper','windshield','headlight_l','headlight_r','exhaust','battery','belt','coolant','fuse','alternator','oilpan',...sides.flatMap(a=>['wheel_'+a,'brake_'+a,'shock_'+a])])if(!getPart(car,k))throw Error('Chýba autodiel '+kind+' '+k)}
   for(const name of ['player_1','player_2'])glbTemplate(this.templates.player_models,name);
   const garage=this.templates.garage;this.root.add(garage);garage.traverse(o=>{if(o.isMesh){o.receiveShadow=true;o.castShadow=false}});
+  // Clip the original full-length low side curb only when its matching wing is unlocked.
+  this.wingCurbs=[];for(const m of garage.children){if(!m.isMesh||!/(PaintedSteel|BrushedSteel)$/.test(m.name)||!m.geometry.index)continue;
+   const source=m.geometry,idx=source.index.array,positions=source.attributes.position;const variants=[source];
+   for(let mask=1;mask<4;mask++){const list=[];for(let i=0;i<idx.length;i+=3){const ids=[idx[i],idx[i+1],idx[i+2]],right=ids.every(j=>positions.getX(j)>10.28&&positions.getY(j)<.43),left=ids.every(j=>positions.getX(j)<-10.28&&positions.getY(j)<.43);if((right&&(mask&1))||(left&&(mask&2)))continue;list.push(...ids)}const g=source.clone();g.setIndex(list);variants.push(g)}
+   this.wingCurbs.push({mesh:m,variants});
+  }
+  this.wingRoots={};this.wingLabels={};const ext=this.templates.expansions;this.root.add(ext);
+  for(const [key,text,station,side] of [['warehouse','SKLAD / KURIÉR',STATIONS.warehouse,1],['paintBooth','MIEŠANIE FARIEB',STATIONS.mixer,-1]]){
+   const wing=glbTemplate(ext,key);wing.visible=false;wing.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true}});
+   const sp=label(text,2.4);sp.position.set(station.x,1.9,station.z);wing.add(sp);const mat=garage.getObjectByName('Garage_Garage_PaintedSteel')?.material||new T.MeshStandardMaterial({color:'#29424d'});
+   for(const z of [-5.75,5.75]){const curb=new T.Mesh(new T.BoxGeometry(.20,.38,3.5),mat);curb.position.set(side*10.45,.19,z);wing.add(curb)}
+   this.wingRoots[key]=wing;
+  }
   const eq=this.templates.equipment;this.root.add(eq);eq.traverse(o=>{if(o.isMesh){o.receiveShadow=true;o.castShadow=false}});
   for(const key of ['lift','lift_arms','start','charger','order','scrap','compressor','upgrade_charger','upgrade_courier','upgrade_generator','upgrade_vacuum','upgrade_coffee'])this.equipment[key]=glbTemplate(eq,key);
   this.armY=this.equipment.lift_arms.position.y;
@@ -121,8 +134,9 @@ export class GarageView{
  render(s,id,dt,time){
   dt=Math.min(.1,Math.max(.001,this.renderTime===undefined?dt||.016:time-this.renderTime));this.renderTime=time;this.adapt(dt,s);if(this.assetsReady){this.syncPlayers(s,id,dt,time);this.syncItems(s,id,dt);this.syncPuddles(s);this.syncCar(s,dt,time);this.power(s,time);
    for(const [k,g] of Object.entries(this.equipment))if(k.startsWith('upgrade_'))g.visible=!!s.upgrades[k.slice(8)];
+   const mask=(s.upgrades.warehouse?1:0)|(s.upgrades.paintBooth?2:0);if(this.wingMask!==mask){this.wingMask=mask;for(const row of this.wingCurbs)row.mesh.geometry=row.variants[mask];for(const [k,g] of Object.entries(this.wingRoots))g.visible=!!s.upgrades[k];this.renderer.shadowMap.needsUpdate=true;}
    this.effects.update(s,dt,time,this.renderer.getPixelRatio());if(s.car&&time-this.lastShadow>this.perf.shadowInterval){this.renderer.shadowMap.needsUpdate=true;this.lastShadow=time}}
-  let p=s.players[id],x=p?.x||0,z=p?.z||0;if(this.aspect>1.3){x=T.MathUtils.clamp(x*.36,-3,3);z=T.MathUtils.clamp(z*.34,-2,2)}
+  let p=s.players[id],x=p?.x||0,z=p?.z||0;if(this.aspect>1.3){x=Math.abs(x)>8?Math.sign(x)*(2.88+(Math.abs(x)-8)*.88):T.MathUtils.clamp(x*.36,-3,3);z=T.MathUtils.clamp(z*.34,-2,2)}
   this.camCenter.lerp(V(x,0,z),Math.min(1,dt*5));this.camera.position.set(this.camCenter.x,13,this.camCenter.z+15);this.camera.lookAt(this.camCenter.x,0,this.camCenter.z);this.renderer.render(this.scene,this.camera)
  }
 }

@@ -1,6 +1,6 @@
-import {CLAMP,distance,near,STATIONS,TARGETS,WHEELS,TOOL_POSITIONS,makePlayer,spawnItem,heldItem,closestPickup,pickItem,releaseHeld,knockPlayer,tickPlayers,tickItems,isScrap,spillAt} from './player.js?v=210';
-import {PARTS,UPGRADES,blankUpgrades,buyUpgrade,payDebt,purchasePart} from './shop.js?v=210';
-export const VERSION='2.1.0';
+import {CLAMP,distance,near,STATIONS,TARGETS,WHEELS,TOOL_POSITIONS,makePlayer,spawnItem,heldItem,closestPickup,pickItem,releaseHeld,knockPlayer,tickPlayers,tickItems,isScrap,spillAt} from './player.js?v=220';
+import {PARTS,UPGRADES,blankUpgrades,buyUpgrade,payDebt,purchasePart} from './shop.js?v=220';
+export const VERSION='2.2.0';
 export const COLORS={red:'#e75e63',blue:'#398ee5',green:'#50b785',yellow:'#f1bf4c'};
 export const COLOR_NAMES={red:'Červená',blue:'Modrá',green:'Zelená',yellow:'Žltá'};
 export const FAULT_NAMES={bumper:'Preliačený nárazník',paint:'Poškodený lak',glass:'Prasknuté sklo',lightL:'Ľavé svetlo',lightR:'Pravé svetlo',coolant:'Chladiaca kvapalina',belt:'Rozvodový remeň',oilpan:'Olejová vaňa',oil:'Motorový olej',battery:'Vybitá batéria',alternator:'Alternátor',fuse:'Spálená poistka',exhaust:'Deravý výfuk'};
@@ -23,7 +23,8 @@ export const online=both;
 const makeWheel=(v={})=>({needsWheel:!!(v.wheel||v.brake||v.shock),needsBrake:!!v.brake,needsShock:!!v.shock,needsPressure:!!(v.wheel||v.brake||v.shock||v.pressure),installed:true,pressure:(v.wheel||v.brake||v.shock||v.pressure)?68:96});
 const stockPos=i=>({x:4.7+(i%4)*1.02,z:-5.2+Math.floor(i/4)*1.05});
 function deliveryPos(s){
- const spaces=Array.from({length:20},(_,i)=>({x:4.3+(i%5)*1.12,z:-2.3+Math.floor(i/5)*1.02}));
+ const extra=s.upgrades.warehouse?Array.from({length:20},(_,i)=>({x:11.0+(i%4)*1.15,z:-2.6+Math.floor(i/4)*1.22})):[];
+ const spaces=[...extra,...Array.from({length:20},(_,i)=>({x:4.3+(i%5)*1.12,z:-2.3+Math.floor(i/5)*1.02}))];
  const clearance=q=>Math.min(...s.items.filter(i=>i.state!=='removed'&&i.state!=='held').map(i=>distance(q,i)),Infinity);
  return spaces.find(q=>clearance(q)>.72)||spaces.sort((a,b)=>clearance(b)-clearance(a))[0];
 }
@@ -69,6 +70,8 @@ function uses(s,id){
  if(!type||!c.hood)add('hood',c.hood?'ZAVRIEŤ KAPOTU':'OTVORIŤ KAPOTU',TARGETS.hood);
  add('finish','NAŠTARTOVAŤ / DOKONČIŤ',STATIONS.start);
  add('order-menu','OBJEDNAŤ DIELY',STATIONS.order);
+ if(s.upgrades.warehouse)add('order-menu','OBJEDNAŤ DIELY',STATIONS.warehouse);
+ if(s.upgrades.paintBooth&&type?.startsWith('paint-')&&type!=='paint-'+c.color)add('mix-paint','NAMIEŠAŤ '+COLOR_NAMES[c.color],STATIONS.mixer,{duration:.7});
  if(type==='obd'&&!c.scanned)add('scan','SKENOVAŤ OBD',TARGETS.obd,{duration:s.upgrades.obd?.05:2,requiresPower:false});
  if(type==='extinguisher'&&c.fire)add('extinguish','UHASIŤ POŽIAR',TARGETS.engine,{duration:s.upgrades.extinguisher?.05:1.1+c.fire*.45,range:2.1});
  if(type==='mop')for(const q of s.puddles)add('mop:'+q.id,'VYTRIEŤ MLÁKU',q,{duration:.85,range:q.radius+.65});
@@ -103,7 +106,7 @@ function uses(s,id){
  if(type==='welder'&&s.power&&c.scanned&&c.faults.exhaust&&!c.fire)add('exhaust','ZVARIŤ VÝFUK',TARGETS.exhaust,{duration:1.65,requiresPower:true,requiresNoFire:true});
  if(type==='hammer'&&c.faults.bumper)add('bumper','VYKLEPAŤ '+c.bumperHits+'/3',TARGETS.bumper,{duration:.40});
  if(type?.startsWith('paint-')&&c.faults.paint&&!c.faults.bumper){
-  add('paint','STRIEKAŤ '+(COLOR_NAMES[type.slice(6)]||''),TARGETS.paint,{duration:.9});add('paint','STRIEKAŤ '+(COLOR_NAMES[type.slice(6)]||''),TARGETS.bumper,{duration:.9});
+  add('paint','STRIEKAŤ '+(COLOR_NAMES[type.slice(6)]||''),TARGETS.paint,{duration:s.upgrades.paintBooth?.55:.9});add('paint','STRIEKAŤ '+(COLOR_NAMES[type.slice(6)]||''),TARGETS.bumper,{duration:s.upgrades.paintBooth?.55:.9});
  }
  // Prioritize relevant tool work over fixed buttons when both are nearby.
  const generic=new Set(['finish','order-menu','lift','hood']);
@@ -162,6 +165,7 @@ function finishJob(s,p,j){
  case 'battery-remove':{c.batteryOut=true;const it=spawnItem(s,'battery-flat',p.x,p.z);it.state='held';it.owner=p.id;p.held=it.id;break}
  case 'battery-install':consume(s,p);c.faults.battery=false;c.batteryOut=false;break;
  case 'bumper':c.bumperHits++;if(c.bumperHits>=3)c.faults.bumper=false;break;
+ case 'mix-paint':{const item=heldItem(s,p);if(item?.type.startsWith('paint-'))item.type='paint-'+c.color;break}
  case 'paint':{const color=heldItem(s,p)?.type.slice(6);c.paintApplied=color;if(color===c.color)c.faults.paint=false;else{c.faults.paint=true;s.clock=Math.max(0,s.clock-4);emit(s,'Nesprávna farba! Potrebuješ '+COLOR_NAMES[c.color]);return}break}
  case 'exhaust':c.faults.exhaust=false;if(s.puddles.some(o=>near(o,q,2))||roll(s)<.25){c.fire=Math.max(1,c.fire);c.fireAge=0;emit(s,'Iskry zo zvárania zapálili auto!');s.stats.repairs++;return}break;
  default:if(Object.hasOwn(c.faults,k)){consume(s,p);c.faults[k]=false;if(!['oil','coolant','fuse'].includes(k))spawnScrap(s,k,q)}break;
@@ -195,7 +199,7 @@ export function dispatch(s,id,cmd){
  if(cmd.type==='pickup'){p.job=null;return pickItem(s,p,cmd.itemId)}
  if(cmd.type==='throw')return releaseHeld(s,p,true);
  if(cmd.type==='use'&&typeof cmd.id==='string')return doUse(s,id,cmd.id);
- if(cmd.type==='order-part'&&near(p,STATIONS.order,2.1)){const ok=purchasePart(s,cmd.part);if(ok)emit(s,'Objednané: '+PARTS[cmd.part].name);else emit(s,'Nedostatok peňazí alebo plný kuriér');return ok}
+ if(cmd.type==='order-part'&&(near(p,STATIONS.order,2.1)||s.upgrades.warehouse&&near(p,STATIONS.warehouse,2.1))){const ok=purchasePart(s,cmd.part);if(ok)emit(s,'Objednané: '+PARTS[cmd.part].name);else emit(s,'Nedostatok peňazí alebo plný kuriér');return ok}
  return false
 }
 export function tick(s,dt){

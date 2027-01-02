@@ -1,6 +1,6 @@
-import {VERSION,newGame,joinGame,disconnectGame,startCampaign,online,tick,dispatch} from './carLogic.js?v=210';
-import {movePlayer,CLAMP} from './player.js?v=210';
-import {PARTS,UPGRADES} from './shop.js?v=210';
+import {VERSION,newGame,joinGame,disconnectGame,startCampaign,online,tick,dispatch} from './carLogic.js?v=220';
+import {movePlayer,CLAMP} from './player.js?v=220';
+import {PARTS,UPGRADES,blankUpgrades} from './shop.js?v=220';
 const PREFIX='dvoj-servis-ultra-';
 const SAVE='dvoj-servis-host-v100';
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -24,7 +24,7 @@ export function sanitizeCommand(c){
 }
 function peerOptions(){const local=['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('local');return local?{host:'127.0.0.1',port:9000,path:'/peerjs',secure:false,debug:0,config:{iceServers:[]}}:{debug:0}}
 export class Session{
- static savedHost(){try{const x=JSON.parse(sessionStorage.getItem(SAVE));if([VERSION,'2.0.0','1.0.0'].includes(x?.world?.version)&&!x.world.solo&&validCode(x.code)&&x.world.players?.p1&&Array.isArray(x.world.items)){x.world.version=VERSION;x.world.players.p1.connected=true;if(x.world.players.p2)disconnectGame(x.world,'p2');return x}}catch{}return null}
+ static savedHost(){try{const x=JSON.parse(sessionStorage.getItem(SAVE));if([VERSION,'2.1.0','2.0.0','1.0.0'].includes(x?.world?.version)&&!x.world.solo&&validCode(x.code)&&x.world.players?.p1&&Array.isArray(x.world.items)){x.world.version=VERSION;x.world.upgrades={...blankUpgrades(),...x.world.upgrades};x.world.players.p1.connected=true;if(x.world.players.p2)disconnectGame(x.world,'p2');return x}}catch{}return null}
  static clearHost(){try{sessionStorage.removeItem(SAVE)}catch{}}
  constructor({world,onState,onStatus,onConnected}={}){this.world=world;this.onState=onState;this.onStatus=onStatus;this.onConnected=onConnected;this.role=null;this.code=null;this.token=null;this.peer=null;this.conn=null;this.dead=false;this.seq=0;this.lastSeq=-1;this.remoteInput={};this.lastRemote=0;this.lastSnapshot=0;this.retry=null;this.snapTimer=0;this.saveTimer=0;this.joinTimer=null;this.isReady=false;}
  message(s){this.onStatus?.(s)}
@@ -92,12 +92,25 @@ export class Session{
 
 // Standalone authority: no signaling, no phantom partner, no shared co-op save.
 const SOLO_SAVE='dvoj-servis-solo-v1';
+const SOLO_SCHEMA=1;
+function validSolo(w){return !!(w?.solo===true&&w.players?.p1&&!w.players.p2&&Array.isArray(w.items)&&Array.isArray(w.deliveries)&&Array.isArray(w.puddles)&&w.upgrades&&w.stats&&Number.isFinite(w.cash)&&Number.isFinite(w.debt)&&Number.isInteger(w.day)&&['active','between','shop','won','lost'].includes(w.phase))}
 export class SoloSession{
- static saved(){try{const w=JSON.parse(localStorage.getItem(SOLO_SAVE));if(w?.version===VERSION&&w.solo===true&&w.players?.p1&&!w.players.p2&&Array.isArray(w.items)&&['active','between','shop','won','lost'].includes(w.phase)){w.players.p1.connected=true;return w}}catch{}return null}
- constructor({world=null,onState}={}){this.world=world||newGame(undefined,{solo:true});this.role='solo';this.onState=onState;this.dead=false;this.isReady=true;this.saveTimer=0;if(this.world.phase==='lobby')startCampaign(this.world)}
+ static inspect(){
+  let raw;try{raw=localStorage.getItem(SOLO_SAVE)}catch{return{status:'unavailable'}}
+  if(raw==null)return{status:'empty'};
+  try{const parsed=JSON.parse(raw);const w=parsed?.schema===SOLO_SCHEMA?parsed.world:parsed?.schema===undefined&&['2.1.0','2.2.0'].includes(parsed?.version)?parsed:null;
+   if(!validSolo(w))return{status:'unsupported'};
+   w.version=VERSION;w.players.p1.connected=true;w.upgrades={...blankUpgrades(),...w.upgrades};return{status:'ready',world:w};
+  }catch{return{status:'unsupported'}}
+ }
+ static saved(){return SoloSession.inspect().world||null}
+ constructor({world=null,onState,onStatus,replace=false}={}){this.world=world||newGame(undefined,{solo:true});this.role='solo';this.onState=onState;this.onStatus=onStatus;this.dead=false;this.isReady=true;this.saveTimer=0;this.replace=replace;this.saveError='';if(this.world.phase==='lobby')startCampaign(this.world)}
  perform(command){const c=sanitizeCommand(command);if(!c||this.dead)return false;const ok=dispatch(this.world,'p1',c);this.snapshot();this.save();return ok}
  tick(dt,localInput){if(this.dead)return;movePlayer(this.world,'p1',sanitizeInput(localInput),dt);tick(this.world,dt);this.snapshot();this.saveTimer+=dt;if(this.saveTimer>=2){this.saveTimer=0;this.save()}}
  snapshot(){this.onState?.(this.world)}
- save(){if(!this.dead)try{localStorage.setItem(SOLO_SAVE,JSON.stringify(this.world))}catch{}}
+ save(){if(this.dead)return false;const status=SoloSession.inspect().status;
+  if((status==='unsupported'&&!this.replace)||status==='unavailable'){this.saveError=status==='unsupported'?'Pôvodné uloženie je chránené.':'Lokálne ukladanie je nedostupné.';this.onStatus?.(this.saveError);return false}
+  try{localStorage.setItem(SOLO_SAVE,JSON.stringify({schema:SOLO_SCHEMA,world:this.world}));this.replace=false;this.saveError='';this.onStatus?.('');return true}catch{this.saveError='Uloženie zlyhalo. Hra pokračuje bez uloženia.';this.onStatus?.(this.saveError);return false}
+ }
  close({forget=false}={}){if(forget){try{localStorage.removeItem(SOLO_SAVE)}catch{}}else this.save();this.dead=true;this.isReady=false}
 }

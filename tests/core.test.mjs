@@ -76,7 +76,7 @@ test('delivery packages land clear of existing shelf items and one another',()=>
 test('visual upgrade migrates existing v1 host save while preserving campaign',async()=>{
  const {Session}=await import('../src/network.js');const s=setup();s.version='1.0.0';s.day=3;s.cash=2222;
  const old=globalThis.sessionStorage;globalThis.sessionStorage={getItem:()=>JSON.stringify({code:'ABC123',token:'abc123',world:s})};
- try{const saved=Session.savedHost();assert.equal(saved.world.version,'2.1.0');assert.equal(saved.world.day,3);assert.equal(saved.world.cash,2222);assert.equal(saved.world.players.p2.connected,false);assert.equal(saved.world.players.p1.connected,true)}finally{globalThis.sessionStorage=old}
+ try{const saved=Session.savedHost();assert.equal(saved.world.version,'2.2.0');assert.equal(saved.world.day,3);assert.equal(saved.world.cash,2222);assert.equal(saved.world.players.p2.connected,false);assert.equal(saved.world.players.p1.connected,true)}finally{globalThis.sessionStorage=old}
 });
 test('solo authority starts without Peer, saves separately, and resumes with one player',async()=>{
  const {SoloSession,Session}=await import('../src/network.js');
@@ -94,5 +94,5 @@ test('solo authority starts without Peer, saves separately, and resumes with one
 test('2.0 co-op saves migrate into 2.1 without solo or changes to cooperative timing',async()=>{
  const {Session}=await import('../src/network.js');const s=setup();s.version='2.0.0';delete s.solo;const old=globalThis.sessionStorage;
  globalThis.sessionStorage={getItem:()=>JSON.stringify({code:'ABC123',token:'abc123',world:s})};
- try{const saved=Session.savedHost();assert.equal(saved.world.version,'2.1.0');assert.ok(!saved.world.solo);assert.equal(saved.world.maxClock,ORDERS[0][0].patience);assert.equal(saved.world.players.p2.connected,false)}finally{globalThis.sessionStorage=old}
+ try{const saved=Session.savedHost();assert.equal(saved.world.version,'2.2.0');assert.ok(!saved.world.solo);assert.equal(saved.world.maxClock,ORDERS[0][0].patience);assert.equal(saved.world.players.p2.connected,false)}finally{globalThis.sessionStorage=old}
 });

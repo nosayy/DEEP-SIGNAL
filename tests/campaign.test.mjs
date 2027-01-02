@@ -85,7 +85,7 @@ test('night outage, breaker and generator upgrade, timeout and boss failure',()=
 test('all upgrades supported with correct flags and courier price effect',()=>{
  const s=fresh();s.phase='shop';s.cash=10000;
  for(const k of Object.keys(UPGRADES)){assert.equal(dispatch(s,'p1',{type:'buy-upgrade',key:k}),true);assert.ok(s.upgrades[k]);assert.equal(dispatch(s,'p2',{type:'buy-upgrade',key:k}),false)}
- assert.equal(partPrice(s,'wheel'),Math.ceil(PARTS.wheel.price*.8));assert.equal(s.stats.upgrades,9);
+ assert.equal(partPrice(s,'wheel'),Math.ceil(PARTS.wheel.price*.8*.9));assert.equal(s.stats.upgrades,11);
 });
 
 test('solo completes every campaign order, final debt, endless and restart without p2',()=>{
@@ -101,4 +101,12 @@ test('solo completes every campaign order, final debt, endless and restart witho
  assert.equal(dispatch(s,'p1',{type:'endless'}),true);assert.equal(s.endless,true);
  s.reputation=0;tick(s,.1);assert.equal(s.phase,'lost');
  assert.equal(dispatch(s,'p1',{type:'restart'}),true);assert.equal(s.solo,true);assert.equal(s.day,1);assert.deepEqual(Object.keys(s.players),['p1']);
+});
+test('expanded solo campaign still pays debt and wins with both wings purchased',()=>{
+ const s=newGame(11,{solo:true});assert.ok(startCampaign(s));
+ for(let n=0;n<24&&!['won','lost'].includes(s.phase);n++){
+   if(s.phase==='shop'){for(const k of ['warehouse','paintBooth','generator','coffee'])if(!s.upgrades[k]&&s.cash>=UPGRADES[k].price+300)dispatch(s,'p1',{type:'buy-upgrade',key:k});dispatch(s,'p1',{type:'ready'});continue}
+   solveOrder(s,'p1');
+ }
+ assert.equal(s.phase,'won',s.resultReason);assert.equal(s.debt,0);assert.equal(s.stats.jobs,13);assert.ok(s.upgrades.warehouse&&s.upgrades.paintBooth);
 });

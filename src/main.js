@@ -1,8 +1,8 @@
-import {VERSION,newGame,online,context,orderChecklist,neededParts,stockCount,dispatch,tick} from './carLogic.js?v=210';
-import {Session,SoloSession,validCode} from './network.js?v=210';
-import {GarageView,itemName} from './world.js?v=210';
-import {PARTS,UPGRADES,partPrice} from './shop.js?v=210';
-import {movePlayer,heldItem,distance,STATIONS} from './player.js?v=210';
+import {VERSION,newGame,online,context,orderChecklist,neededParts,stockCount,dispatch,tick} from './carLogic.js?v=220';
+import {Session,SoloSession,validCode} from './network.js?v=220';
+import {GarageView,itemName} from './world.js?v=220';
+import {PARTS,UPGRADES,partPrice,deliveryLimit} from './shop.js?v=220';
+import {movePlayer,heldItem,distance,STATIONS} from './player.js?v=220';
 const $=id=>document.getElementById(id);
 const show=(id,v)=>$(id).classList.toggle('hidden',!v);
 const money=n=>new Intl.NumberFormat('sk-SK',{maximumFractionDigits:0}).format(n)+' €';
@@ -20,8 +20,8 @@ function updateWorld(w){
  if(session?.role==='guest'&&mode==='game'&&old&&fresh&&!fresh.stun&&!old.stun&&distance(old,fresh)<1.4&&w.phase==='active'&&online(w)){fresh.x=old.x*.60+fresh.x*.40;fresh.z=old.z*.60+fresh.z*.40}
  s=w;
 }
-function updateMenu(){const saved=SoloSession.saved();$('solo').disabled=false;$('solo').textContent=saved?'POKRAČOVAŤ SÓLO · DEŇ '+saved.day:'HRAŤ SÓLO';show('solo-new',!!saved);setStatus(Session.savedHost()?'Uložená CO-OP dielňa je dostupná · Vytvoriť hru ju obnoví.':'Hraj sólo alebo vytvor miestnosť pre dvoch.')}
-function startSolo(resume=true){if(!scene())return;session?.close({forget:false});id='p1';session=new SoloSession({world:resume?SoloSession.saved():null,onState:updateWorld});s=session.world;session.save();enterGame();}
+function updateMenu(){const info=SoloSession.inspect(),saved=info.world;$('solo').disabled=false;$('solo').textContent=saved?'POKRAČOVAŤ SÓLO · DEŇ '+saved.day:info.status==='unsupported'||info.status==='unavailable'?'HRAŤ SÓLO BEZ ULOŽENIA':'HRAŤ SÓLO';show('solo-new',!!saved||info.status==='unsupported');setStatus(info.status==='unsupported'?'Neznáme uloženie je chránené. Nová kampaň ho prepíše iba po potvrdení.':info.status==='unavailable'?'Ukladanie je nedostupné, hru možno hrať bez neho.':Session.savedHost()?'Uložená CO-OP dielňa je dostupná · Vytvoriť hru ju obnoví.':'Hraj sólo alebo vytvor miestnosť pre dvoch.')}
+function startSolo(resume=true){if(!scene())return;session?.close({forget:false});id='p1';session=new SoloSession({world:resume?SoloSession.saved():null,onState:updateWorld,replace:!resume,onStatus:t=>{$('save-warning').textContent=t;show('save-warning',!!t)}});s=session.world;session.save();enterGame();}
 function startHost(){
  if(!globalThis.Peer){setStatus('PeerJS sa nenačítal. Obnov stránku alebo skontroluj internet.');return}if(!scene())return;
  const saved=Session.savedHost();s=saved?.world||newGame();id='p1';session=new Session({world:s,onState:updateWorld,onStatus:setStatus,onConnected:enterGame});mode='lobby';show('menu',false);show('lobby',true);$('lobby-title').textContent='ČAKÁM NA PARTNERA';let code=session.host(saved?.code,saved?.token);$('room-display').textContent=code;show('copy',true);
@@ -31,7 +31,7 @@ function startGuest(code){
  s=newGame();id='p2';session=new Session({world:s,onState:updateWorld,onStatus:setStatus,onConnected:enterGame});mode='lobby';show('menu',false);show('lobby',true);$('lobby-title').textContent='PRIPÁJAM SA';$('room-display').textContent=code;show('copy',false);session.guest(code);
 }
 function menu({forget=false}={}){
- session?.close({forget});session=null;mode='menu';id='p1';s=newGame();setOverlay(null);clearInput();show('menu',true);for(const n of ['hud','lobby','result-screen','shop-screen','offline-screen'])show(n,false);
+ session?.close({forget});session=null;mode='menu';id='p1';s=newGame();show('save-warning',false);setOverlay(null);clearInput();show('menu',true);for(const n of ['hud','lobby','result-screen','shop-screen','offline-screen'])show(n,false);
  updateMenu();
 }
 $('solo').onclick=()=>startSolo(true);$('solo-new').onclick=()=>{if(confirm('Začať novú sólo kampaň? Aktuálna sólo hra sa prepíše.'))startSolo(false)};$('host').onclick=startHost;$('join-form').onsubmit=e=>{e.preventDefault();startGuest($('room-code').value.trim().toUpperCase())};
@@ -62,15 +62,15 @@ window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener(
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearInput();session?.save()}});window.addEventListener('pagehide',()=>session?.save());
 function input(){if(!inputEnabled())return{x:0,z:0};const x=joy.x+(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0),z=joy.z+(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-(keys.has('KeyW')||keys.has('ArrowUp')?1:0);const n=Math.max(1,Math.hypot(x,z));return{x:x/n,z:z/n}}
 function renderParts(){
- const needed=s.car?.scanned?neededParts(s):{},counts=Object.fromEntries(Object.keys(PARTS).map(k=>[k,stockCount(s,k)]));const key=JSON.stringify([s.cash,s.deliveries.length,s.upgrades.courier,needed,counts]);if(key===partsKey)return;partsKey=key;
- $('parts-cash').textContent='Hotovosť '+money(s.cash)+' · kuriér '+(s.upgrades.courier?'1,5 s':'4 s')+' · čaká '+s.deliveries.length;
- $('parts-list').innerHTML=Object.entries(PARTS).map(([k,p])=>'<div class="part-card"><b>'+p.name+'</b><small>V dielni / na ceste: '+counts[k]+(needed[k]?' · treba '+needed[k]:'')+'</small><button data-part="'+k+'" '+(s.cash<partPrice(s,k)||s.deliveries.length>=12?'disabled':'')+'>OBJEDNAŤ · '+money(partPrice(s,k))+'</button></div>').join('');
+ const needed=s.car?.scanned?neededParts(s):{},counts=Object.fromEntries(Object.keys(PARTS).map(k=>[k,stockCount(s,k)]));const key=JSON.stringify([s.cash,s.deliveries.length,s.upgrades.courier,s.upgrades.warehouse,needed,counts]);if(key===partsKey)return;partsKey=key;
+ $('parts-cash').textContent='Hotovosť '+money(s.cash)+' · kuriér '+(s.upgrades.courier?'1,5 s':'4 s')+' · čaká '+s.deliveries.length+'/'+deliveryLimit(s)+(s.upgrades.warehouse?' · sklad −10 %':'');
+ $('parts-list').innerHTML=Object.entries(PARTS).map(([k,p])=>'<div class="part-card"><b>'+p.name+'</b><small>V dielni / na ceste: '+counts[k]+(needed[k]?' · treba '+needed[k]:'')+'</small><button data-part="'+k+'" '+(s.cash<partPrice(s,k)||s.deliveries.length>=deliveryLimit(s)?'disabled':'')+'>OBJEDNAŤ · '+money(partPrice(s,k))+'</button></div>').join('');
 }
 function renderShop(){
  const key=JSON.stringify([s.day,s.cash,s.debt,s.reputation,s.upgrades,s.ready,s.endless,s.solo]);if(key===shopKey)return;shopKey=key;
- $('shop-title').textContent='DEŇ '+s.day+' SKONČIL';$('shop-summary').textContent='Hotovosť '+money(s.cash)+' · dlh '+money(s.debt)+' · reputácia '+s.reputation+'%';
+ $('shop-title').textContent='DEŇ '+s.day+' SKONČIL';$('shop-summary').textContent='Dielňa '+(1+Number(!!s.upgrades.warehouse)+Number(!!s.upgrades.paintBooth))+'/3 krídla · Hotovosť '+money(s.cash)+' · dlh '+money(s.debt)+' · reputácia '+s.reputation+'%';
  document.querySelectorAll('[data-pay]').forEach(b=>b.disabled=s.cash<=0||s.debt<=0);
- $('upgrade-list').innerHTML=Object.entries(UPGRADES).map(([k,u])=>'<div class="upgrade-card"><b>'+u.name+'</b><small>'+u.desc+'</small><button data-upgrade="'+k+'" '+(s.upgrades[k]||s.cash<u.price?'disabled':'')+'>'+(s.upgrades[k]?'KÚPENÉ ✓':money(u.price))+'</button></div>').join('');
+ $('upgrade-list').innerHTML=Object.entries(UPGRADES).sort((a,b)=>Number(!!b[1].expansion)-Number(!!a[1].expansion)).map(([k,u])=>'<div class="upgrade-card '+(u.expansion?'expansion-card':'')+'"><b>'+u.name+'</b><small>'+u.desc+'</small><button data-upgrade="'+k+'" '+(s.upgrades[k]||s.cash<u.price?'disabled':'')+'>'+(s.upgrades[k]?'KÚPENÉ ✓':money(u.price))+'</button></div>').join('');
  $('ready-status').textContent=s.solo?'Sólo dielňa · pokračuj, keď budeš pripravený.':'Hráč 1 '+(s.ready.p1?'✓ pripravený':'čaká')+' · Hráč 2 '+(s.ready.p2?'✓ pripravený':'čaká');$('shop-hint').textContent=s.solo?'Ďalší deň otvoríš sám. Na konci kampane sa zostatok dlhu automaticky strhne z hotovosti.':'Keď sú pripravení obaja, otvorí sa ďalší deň. Na konci kampane sa zostatok dlhu automaticky strhne z hotovosti.';$('ready').textContent=s.ready[id]?'ZRUŠIŤ PRIPRAVENOSŤ':'PRIPRAVENÝ NA ĎALŠÍ DEŇ';
 }
 function renderResult(){
@@ -94,7 +94,7 @@ function hud(now){
  $('day').textContent=s.endless?'∞ '+s.day:s.day+'/7';$('cash').textContent=money(s.cash);$('debt').textContent=money(s.debt);$('debtbar').style.width=Math.max(0,Math.min(100,(10000-s.debt)/100))+'%';$('reputation').textContent=s.reputation+'%';const sec=Math.max(0,Math.ceil(s.clock||0));$('timer').textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');$('timebar').style.width=(s.maxClock?Math.max(0,100*s.clock/s.maxClock):0)+'%';$('timebar').style.background=s.clock/s.maxClock<.2?'#f47772':'#f0ca4a';
  $('order-name').textContent=car?.name||'Čaká sa';$('order-reason').textContent=car?.reason||'';$('order-count').textContent=s.endless?'∞':(s.orderIndex+1)+'/'+(s.day===7?1:2);
  const list=orderChecklist(s),key=list.join('|');if(key!==listKey){listKey=key;$('checklist').innerHTML=(list.length?list.slice(0,4):['Všetky chyby opravené']).map(k=>'<li>'+k+'</li>').join('')+(list.length>4?'<li>+'+(list.length-4)+' ďalších</li>':'');$('detail-list').innerHTML=(list.length?list:['Všetky chyby opravené.']).map(k=>'<li>'+k+'</li>').join('');}
- $('detail-reason').textContent=car?.reason||'';$('network-status').textContent=s.solo?'● SÓLO':online(s)?'● CO-OP':'○ ODPOJENÉ';let partner=s.players[id==='p1'?'p2':'p1'];$('partner').textContent=s.solo?'1 MECHANIK':partner?.connected?'KOLEGA '+Math.round(distance(p,partner))+' m'+(partner.stun>0?' · KO':''):'KOLEGA ODPOJENÝ';$('power').textContent=s.power?'⚡ PRÚD OK':'⚠ VÝPADOK PRÚDU';$('power').classList.toggle('warn',!s.power);let battery=s.items.find(i=>i.state==='charging');$('charge-info').textContent=(battery?'BATÉRIA '+Math.max(0,battery.remaining).toFixed(1)+' s':'')+(s.deliveries.length?' · KURIÉR '+s.deliveries.length:'');
+ $('detail-reason').textContent=car?.reason||'';$('network-status').textContent=s.solo?'● SÓLO':online(s)?'● CO-OP':'○ ODPOJENÉ';$('wing-status').textContent='DIELŇA '+(1+Number(!!s.upgrades.warehouse)+Number(!!s.upgrades.paintBooth))+'/3';let partner=s.players[id==='p1'?'p2':'p1'];$('partner').textContent=s.solo?'1 MECHANIK':partner?.connected?'KOLEGA '+Math.round(distance(p,partner))+' m'+(partner.stun>0?' · KO':''):'KOLEGA ODPOJENÝ';$('power').textContent=s.power?'⚡ PRÚD OK':'⚠ VÝPADOK PRÚDU';$('power').classList.toggle('warn',!s.power);let battery=s.items.find(i=>i.state==='charging');$('charge-info').textContent=(battery?'BATÉRIA '+Math.max(0,battery.remaining).toFixed(1)+' s':'')+(s.deliveries.length?' · KURIÉR '+s.deliveries.length:'');
  let held=heldItem(s,p);$('held-info').textContent=held?itemName(held.type):'PRÁZDNA RUKA';show('knockout',p.stun>.03);
  ctx=context(s,id);
  setAction('pickup',ctx.pickup,held?'POLOŽIŤ':'ZDVIHNÚŤ');setAction('use',ctx.use,'POUŽIŤ');setAction('throw',ctx.throw,'HODIŤ');
